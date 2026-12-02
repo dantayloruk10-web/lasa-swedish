@@ -41,7 +41,7 @@ nav.tabs button b{font-size:20px;font-weight:400}nav.tabs button.on{color:var(--
 .story-head{padding:26px 0 6px}.story-head h2{font-family:var(--serif);font-size:30px;margin:0 0 4px;font-weight:600}.story-head p{margin:0;color:var(--muted)}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:14px 0 6px}
 .legend span.mk{border-bottom:2px dotted var(--accent);color:var(--ink)}.legend span.sv{background:var(--saved);border-radius:3px;padding:0 3px;color:var(--ink)}
-.text{font-family:var(--serif);font-size:var(--fs);line-height:1.8;padding:10px 0 200px;hyphens:manual}
+.text{font-family:var(--serif);font-size:var(--fs);line-height:1.8;padding:10px max(20px, env(safe-area-inset-right)) 200px max(20px, env(safe-area-inset-left));hyphens:manual;max-width:720px;margin-left:auto;margin-right:auto}
 .sent{border-radius:6px;transition:background .25s;padding:2px 0;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .sent.reading{background:var(--read)}
 .w{cursor:pointer;border-radius:4px;padding:0 1px;margin:0 -1px}
@@ -144,7 +144,7 @@ h3.sec{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--
 .vrow{margin:14px 0 2px}
 .vrow .seg button{white-space:nowrap}
 .vstick{display:flex;justify-content:flex-start;padding:0 20px 8px}
-.check{border-top:1px solid var(--line);margin:0 0 220px;padding-top:18px}
+.check{border-top:1px solid var(--line);margin:0 auto 220px;padding:18px max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left));max-width:720px}
 .check h3{font-family:var(--serif);font-size:22px;margin:0 0 4px}
 .q{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:12px 0}
 .qq{font-size:17px;line-height:1.4}.qen{font-size:14px;color:var(--muted);font-style:italic;margin-top:4px}
