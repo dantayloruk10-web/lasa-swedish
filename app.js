@@ -99,7 +99,7 @@ function expand(sv, ph, cg){
 }
 function makeView(r, mode){
   const L = modeLevel(mode);
-  const sentences = r.sents.map((s,i)=>{ const v=levelMix(L,i), x=s[v], e=expand(x.sv, x.ph, x.cg); return {sv:x.sv, en:s.en, a:x.a, toks:e.toks, ph:e.ph, v}; });
+  const sentences = r.sents.map((s,i)=>{ const v=levelMix(L,i), x=s[v], e=expand(x.sv, x.ph, x.cg); return {sv:x.sv, en:x.en||s.en, a:x.a, toks:e.toks, ph:e.ph, v}; });
   const words = sentences.reduce((n,s)=>n+s.toks.filter(t=>t.w).length,0);
   return {kind:"reading", id:r.id, r, title:r.title, en:r.en, emoji:r.book.emoji, level:LEVELS[L].code, L, mode, sentences, words};
 }
