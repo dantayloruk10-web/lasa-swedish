@@ -128,7 +128,9 @@ h3.sec{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--
 .golfbox{margin-bottom:6px}
 .story-head .lbl{margin-bottom:4px}
 .credit{font-size:13px;color:var(--muted);line-height:1.5;margin:8px 0 0!important}
-.vrow{margin:14px 0 2px;overflow-x:auto}.vrow .seg button{white-space:nowrap}
+.vrow{margin:14px 0 2px}
+.vrow .seg button{white-space:nowrap}
+.vstick{display:flex;justify-content:flex-start;padding:0 20px 8px}
 .check{border-top:1px solid var(--line);margin:0 0 220px;padding-top:18px}
 .check h3{font-family:var(--serif);font-size:22px;margin:0 0 4px}
 .q{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:12px 0}

@@ -288,7 +288,32 @@ function renderLibrary(){
 /* ---------- reader ---------- */
 const player = {story:null, i:0, playing:false};
 let io = null;
-function renderReader(st){
+function viewCutoff(){
+  const stick = document.querySelector(".vstick");
+  const header = document.querySelector("header.top");
+  const el = stick || header;
+  return el ? el.getBoundingClientRect().bottom : 0;
+}
+function readingAnchor(){
+  const cutoff = viewCutoff();
+  if (window.scrollY < 12) return {top:true, y:window.scrollY};
+  let best = null;
+  document.querySelectorAll(".sent").forEach(el => {
+    if (best) return;
+    const r = el.getBoundingClientRect();
+    if (r.bottom > cutoff + 2) best = {i:+el.dataset.i, offset:r.top - cutoff};
+  });
+  return best || {top:true, y:window.scrollY};
+}
+function restoreAnchor(a){
+  if (!a || a.top) { window.scrollTo(0, 0); return; }
+  const el = document.querySelector(`.sent[data-i="${a.i}"]`);
+  if (!el) return;
+  const cutoff = viewCutoff();
+  const y = el.getBoundingClientRect().top + window.scrollY - cutoff - a.offset;
+  window.scrollTo(0, Math.max(0, y));
+}
+function renderReader(st, opts){
   player.story = st; const isR = st.kind==="reading";
   if(isR && (!S.todayPick || S.todayPick.d!==today()) && st.r.day){ const tr=todaysReading(); if(tr && tr.id===st.id){ S.todayPick={d:today(), id:st.id}; save(); } }
   const bmHere = S.bm && S.bm.id===st.id ? Math.min(S.bm.i, st.sentences.length-1) : -1;
@@ -296,11 +321,11 @@ function renderReader(st){
   player.i = bmHere>=0 ? bmHere : (pr>0 && pr<st.sentences.length ? pr-1 : 0);
   const r = st.r, b = isR ? r.book : null;
   const head = isR ? `<div class="story-head"><div class="lbl">${b.golf?"Golf & coaching":esc(b.title)+(r.day?" · Day "+r.day:"")}</div><h2>${st.emoji} ${esc(st.title)}</h2><p>${esc(st.en)} · ${st.words} words · ≈ ${estMin(st.words)} min</p>
-    ${b.golf?`<p class="credit">Original Swedish text written for Läsa.</p>`:`<p class="credit">Adapted and simplified from <i>${esc(b.title)}</i> by ${esc(b.author)} (${esc(b.life)}), ${esc(b.year)}. Public domain. <a href="${esc(b.url)}" target="_blank" rel="noopener">Original on Projekt Runeberg</a>.</p>`}
-    <div class="vrow"><span class="seg" id="ver">${[["s","Simpler"],["auto","My level · "+LEVELS[lvl()].code],["h","Harder"]].map(([k,l])=>`<button class="${st.mode===k?"on":""}" data-v="${k}">${l}</button>`).join("")}</span></div>`
+    ${b.golf?`<p class="credit">Original Swedish text written for Läsa.</p>`:`<p class="credit">Adapted and simplified from <i>${esc(b.title)}</i> by ${esc(b.author)} (${esc(b.life)}), ${esc(b.year)}. Public domain. <a href="${esc(b.url)}" target="_blank" rel="noopener">Original on Projekt Runeberg</a>.</p>`}</div>`
     : `<div class="story-head"><h2>${st.emoji} ${esc(st.title)}</h2><p>${esc(st.en)} · ${st.level} · ${st.words} words</p>`;
+  const verBar = isR ? `<div class="wrap vstick"><span class="seg" id="ver">${[["s","Simpler"],["auto","My level · "+LEVELS[lvl()].code],["h","Harder"]].map(([k,l])=>`<button class="${st.mode===k?"on":""}" data-v="${k}">${l}</button>`).join("")}</span></div>` : "";
   app.innerHTML = `<header class="top"><div class="wrap"><button class="iconbtn" data-go="#/" aria-label="Back">‹ Back</button><h1>${esc(st.title)}</h1>
-   <button class="iconbtn" id="fsm" aria-label="Smaller text">A−</button><button class="iconbtn" id="fsp" aria-label="Larger text">A+</button><button class="iconbtn" id="allen" aria-label="Show all English">EN</button></div></header>
+   <button class="iconbtn" id="fsm" aria-label="Smaller text">A−</button><button class="iconbtn" id="fsp" aria-label="Larger text">A+</button><button class="iconbtn" id="allen" aria-label="Show all English">EN</button></div>${verBar}</header>
   <div class="wrap">${head}
   <div class="legend"><span>Tap any word</span><span class="mk">on your list</span><span class="sv">saved</span><span><b class="trb" style="margin:0">EN</b> = sentence in English</span></div></div>
   <div class="text" id="text">${st.sentences.map((s,i)=>`${sentHTML(s,i)}<span class="tline" data-tl="${i}" hidden>${esc(s.en)}</span> `).join("")}</div>
@@ -329,14 +354,19 @@ function renderReader(st){
     toast(S.settings.voice==="native" ? "Recorded Swedish voice" : (svVoice ? "Device voice: "+svVoice.name : "No Swedish voice on this device")); if(player.playing) playStory(); };
   $("#prac").onclick = () => openPractice(player.i);
   if(isR){
-    $("#ver").onclick = e => { const b=e.target.closest("[data-v]"); if(!b) return; S.mode=b.dataset.v; save(); const keep=S.bm&&S.bm.id===st.id?S.bm.i:player.i; renderReader(makeView(st.r, S.mode)); if(keep>0) scrollToSent(keep, false); toast(b.dataset.v==="s"?"Simpler version":b.dataset.v==="h"?"Harder version":"Your level: "+LEVELS[lvl()].desc); };
+    $("#ver").onclick = e => { const b=e.target.closest("[data-v]"); if(!b) return; if(b.classList.contains("on")) return; const anchor=readingAnchor(); const keepPlayer=player.i; const enOn=!!$("#allen") && $("#allen").classList.contains("on"); S.mode=b.dataset.v; save(); renderReader(makeView(st.r, S.mode), {anchor, keepPlayer, enOn}); toast(b.dataset.v==="s"?"Simpler version":b.dataset.v==="h"?"Harder version":"Your level: "+LEVELS[lvl()].desc); };
     bindCheck(st);
   }
   startSession(st);
   // bookmark: track the sentences scrolled past
   io = new IntersectionObserver(ents => ents.forEach(en => { if(en.isIntersecting && en.boundingClientRect.top < innerHeight*0.75) noteSeen(+en.target.dataset.i); }), {rootMargin:"0px 0px -25% 0px"});
   document.querySelectorAll(".sent").forEach(el=>io.observe(el));
-  if(bmHere > 0){ scrollToSent(bmHere, false); toast("Back where you stopped · sentence "+(bmHere+1)); } else window.scrollTo(0,0);
+  if(opts && opts.anchor){
+    if(opts.keepPlayer != null){ player.i = Math.min(opts.keepPlayer, st.sentences.length-1); updatePlayer(); }
+    if(opts.enOn){ $("#allen").classList.add("on"); document.querySelectorAll("[data-tl]").forEach(l=>l.hidden=false); document.querySelectorAll("[data-tr]").forEach(b=>b.classList.add("on")); }
+    restoreAnchor(opts.anchor);
+    requestAnimationFrame(() => restoreAnchor(opts.anchor));
+  } else if(bmHere > 0){ scrollToSent(bmHere, false); toast("Back where you stopped · sentence "+(bmHere+1)); } else window.scrollTo(0,0);
 }
 function scrollToSent(i, smooth){ const el=$(`.sent[data-i="${i}"]`); if(el){ const y=el.getBoundingClientRect().top+scrollY-120; window.scrollTo({top:Math.max(0,y), behavior:smooth?"smooth":"auto"}); } }
 function sentHTML(s,i){ const tk=t=>t.w ? `<span class="w${t.m||t.mp?" m":""}${isSaved(t.w)?" s":""}" data-i="${i}" data-k="${k(t)}">${esc(t.t)}</span>` : esc(t.t); const k=t=>s.toks.indexOf(t);
