@@ -9,6 +9,7 @@ let stored = {}; try { stored = JSON.parse(localStorage.getItem(KEY)||"{}"); } c
 const S = Object.assign({saved:[], srs:{}, progress:{}, rp:{}, bm:null, sessions:[], lookups:{}, adapt:null, mode:"auto", todayPick:null}, stored);
 S.settings = Object.assign({}, DEF, S.settings);
 if(!Array.isArray(S.removed)) S.removed = [];
+if(!S.view || typeof S.view!=="object") S.view = {};
 if(!S.adapt) S.adapt = {level:1, start:null, last:null, hist:[]};
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
 document.documentElement.style.setProperty("--fs", S.settings.fs + "px");
@@ -251,9 +252,11 @@ function route(){
   const tab = h.startsWith("/vocab") ? "#/vocab" : h.startsWith("/progress") ? "#/progress" : "#/";
   document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("on", b.dataset.go===tab));
   $("nav.tabs").style.display = (m || mr || h.startsWith("/review")) ? "none" : "";
+  persistView();
   const note = weeklyCheck(); if(note) pendingNote = note;
-  if(mr && RMAP[mr[1]]) return renderReader(makeView(RMAP[mr[1]], S.mode));
+  if(mr && RMAP[mr[1]]) return renderReader(makeView(RMAP[mr[1]], (S.view[mr[1]]&&S.view[mr[1]].mode)||S.mode));
   if(m) return renderReader(D.stories.find(s=>s.id===m[1]) || D.stories[0]);
+  if(h.startsWith("/ws")){ const mw=h.match(/^\/ws\/(\d{4}-\d\d-\d\d)/); return renderWorksheets(mw?mw[1]:null); }
   if(h.startsWith("/vocab")) return renderVocab();
   if(h.startsWith("/review")) return renderReview();
   if(h.startsWith("/progress")) return renderProgress();
@@ -267,7 +270,7 @@ function levelChip(){ const L=lvl(); return `<span class="chip lvl">${LEVELS[L].
 function nextCheck(){ const A=S.adapt; if(!A.start) return "Your first level check comes a week after you start reading."; const d=addDays(A.last||A.start,7); return "Next level check "+fmtDate(d)+"."; }
 function rowHTML(r){
   const p = rp(r.id), L=lvl(), n=r.sents.length, w=readingWords(r, L), pct = p.done?100:Math.round(100*Math.max(0,p.max+1)/n);
-  return `<button class="rrow${p.done?" done":""}" data-go="#/read/${r.id}"><span class="day">${r.day?("Day "+r.day):(r.book.tab==="topics"?"📘":"⛳")}</span><span class="rt"><b>${esc(r.title)}</b><small>${esc(r.en)} · ≈ ${estMin(w)} min · ${w} words · ${LEVELS[L].code}</small><span class="bar"><i style="width:${pct}%"></i></span></span><span class="tick">${p.done?"✓":pct?pct+"%":""}</span></button>`;
+  return `<button class="rrow${p.done?" done":""}" data-go="#/read/${r.id}"><span class="day">${r.day?("Day "+r.day):(r.book.tab==="topics"||r.book.readings.length>3?("Part "+r.n):"⛳")}</span><span class="rt"><b>${esc(r.title)}</b><small>${esc(r.en)} · ≈ ${estMin(w)} min · ${w} words · ${LEVELS[L].code}</small><span class="bar"><i style="width:${pct}%"></i></span></span><span class="tick">${p.done?"✓":pct?pct+"%":""}</span></button>`;
 }
 function renderLibrary(){
   const {due, fresh} = sessionItems(), L = lvl();
@@ -279,7 +282,11 @@ function renderLibrary(){
   else todayCard = `<div class="card today-card"><div class="lbl">Today's reading</div><h2>🎉 All ${READINGS.length} daily readings done</h2><p class="en">Read them again at a harder level, or try a golf reading.</p></div>`;
   const bmCard = (bm && (!tr || S.bm.id!==tr.id)) ? `<button class="card slim" data-go="${S.bm.kind==="reading"?"#/read/":"#/story/"}${S.bm.id}"><span>🔖</span><span class="grow"><b>Bookmark</b><br><span class="note">${esc(bm.title)} · sentence ${S.bm.i+1}</span></span><span class="chip">Open</span></button>` : "";
   const noteCard = pendingNote && !pendingNote.seen ? `<button class="card slim note-card" data-go="#/progress"><span>📈</span><span class="grow"><b>Your weekly note is ready</b><br><span class="note">${pendingNote.L1>pendingNote.L0?"Level up to "+LEVELS[pendingNote.L1].name:pendingNote.L1<pendingNote.L0?"Easier this week: "+LEVELS[pendingNote.L1].name:"You stay at "+LEVELS[pendingNote.L1].name}</span></span><span class="chip">Read</span></button>` : "";
-  const bookHTML = (b, srcTxt) => `<section class="book"><div class="bhead"><span class="bemoji">${b.emoji}</span><div><h3>${esc(b.title)}</h3><p>${esc(b.en)}${b.author&&b.author!=="–"?" · "+esc(b.author)+(b.life&&b.life!=="–"?" ("+esc(b.life)+")":"")+(b.year&&b.year!=="–"?" · "+esc(b.year):""):""}</p></div></div>${b.readings.map(rowHTML).join("")}<p class="src">${srcTxt}</p></section>`;
+  const VIS = 4;
+  const dripped = b => b.tab==="topics" || (b.tab==="golf" && !b.golf);
+  const bookHTML = (b, srcTxt) => { const n=b.readings.length, doneN=b.readings.filter(r=>rp(r.id).done).length, vis = dripped(b) ? Math.min(n, VIS+doneN) : n, shown=b.readings.slice(0,vis);
+    const syl = dripped(b) && n>2 ? `<details class="syl"><summary>Full course syllabus · ${n} parts${n>vis?` · ${n-vis} more ready`:""}</summary><ol>${b.readings.map((r,i)=>`<li class="${i<vis?"open":"locked"}">${i<vis?`<a data-go="#/read/${r.id}">${esc(r.title)}</a>`:`🔒 ${esc(r.title)}`}<small> · ${esc(r.en)}</small></li>`).join("")}</ol></details>` : "";
+    return `<section class="book"><div class="bhead"><span class="bemoji">${b.emoji}</span><div><h3>${esc(b.title)}</h3><p>${esc(b.en)}${b.author&&b.author!=="–"?" · "+esc(b.author)+(b.life&&b.life!=="–"?" ("+esc(b.life)+")":"")+(b.year&&b.year!=="–"?" · "+esc(b.year):""):""}</p></div></div>${b.about?`<p class="about">${esc(b.about)}</p>`:""}${b.asof?`<p class="about asof">Up to date as of ${esc(b.asof)} · check the authority for changes.</p>`:""}${shown.map(rowHTML).join("")}${n>vis?`<p class="more">🔒 ${n-vis} more part${n-vis>1?"s":""} ready: finish a part to unlock the next.</p>`:""}${syl}<p class="src">${srcTxt}</p></section>`; };
   const novelBooks = D.books.filter(b=>b.tab==="novels").map(b => `<section class="book"><div class="bhead"><span class="bemoji">${b.emoji}</span><div><h3>${esc(b.title)}</h3><p>${esc(b.author)} (${esc(b.life)}) · ${esc(b.year)}</p></div></div>${b.readings.map(rowHTML).join("")}<p class="src">Adapted and simplified from the public-domain original. <a href="${esc(b.url)}" target="_blank" rel="noopener">Original text</a></p></section>`).join("");
   const pdSrc = b => `Adapted into Swedish from the public-domain English original. <a href="${esc(b.url)}" target="_blank" rel="noopener">Source</a>`;
   const golfBooks = D.books.filter(b=>b.tab==="golf" && !b.golf).map(b => bookHTML(b, pdSrc(b))).join("");
@@ -332,6 +339,15 @@ function restoreAnchor(a){
   const y = el.getBoundingClientRect().top + window.scrollY - cutoff - a.offset;
   window.scrollTo(0, Math.max(0, y));
 }
+const vget = id => (S.view[id] = S.view[id] || {});
+function persistView(){ if(!document.getElementById("text") || !player.story) return; const v = vget(player.story.id); v.a = readingAnchor(); v.t = Date.now(); save(); }
+let _scT = null;
+window.addEventListener("scroll", () => { if(!document.getElementById("text")) return; clearTimeout(_scT); _scT = setTimeout(persistView, 300); }, {passive:true});
+window.addEventListener("pagehide", persistView);
+document.addEventListener("visibilitychange", () => { if(document.visibilityState==="hidden") persistView(); });
+function applySavedView(st){ const v = S.view[st.id]; if(!v) return; const en = new Set(v.en||[]);
+  if(v.all){ const b=$("#allen"); if(b){ b.classList.add("on"); document.querySelectorAll("[data-tl]").forEach(l=>l.hidden=false); document.querySelectorAll("[data-tr]").forEach(x=>x.classList.add("on")); } }
+  else en.forEach(i => { const l=$(`[data-tl="${i}"]`), b=$(`[data-tr="${i}"]`); if(l){ l.hidden=false; } if(b) b.classList.add("on"); }); }
 function renderReader(st, opts){
   player.story = st; const isR = st.kind==="reading";
   if(isR && (!S.todayPick || S.todayPick.d!==today()) && st.r.day){ const tr=todaysReading(); if(tr && tr.id===st.id){ S.todayPick={d:today(), id:st.id}; save(); } }
@@ -339,8 +355,10 @@ function renderReader(st, opts){
   const pr = isR ? rp(st.id).max+1 : (S.progress[st.id]||0);
   player.i = bmHere>=0 ? bmHere : (pr>0 && pr<st.sentences.length ? pr-1 : 0);
   const r = st.r, b = isR ? r.book : null;
-  const head = isR ? `<div class="story-head"><div class="lbl">${b.golf?"Golf & coaching":b.tab==="topics"?esc(b.cat)+" · "+esc(b.title):b.tab==="golf"?"Golf & coaching · "+esc(b.title):esc(b.title)+(r.day?" · Day "+r.day:"")}</div><h2>${st.emoji} ${esc(st.title)}</h2><p>${esc(st.en)} · ${st.words} words · ≈ ${estMin(st.words)} min</p>
+  const head = isR ? `<div class="story-head"><div class="lbl">${b.golf?"Golf & coaching":b.tab==="topics"?esc(b.cat)+" · "+esc(b.title)+" · Part "+r.n+" of "+b.readings.length:b.tab==="golf"?"Golf & coaching · "+esc(b.title):esc(b.title)+(r.day?" · Day "+r.day:"")}</div><h2>${st.emoji} ${esc(st.title)}</h2><p>${esc(st.en)} · ${st.words} words · ≈ ${estMin(st.words)} min</p>
     ${b.golf?`<p class="credit">Original Swedish text written for Läsa.</p>`:b.kind==="orig"?`<p class="credit">Original plain-language explainer written for Läsa. ${esc(b.note||"")} <a href="${esc(b.url)}" target="_blank" rel="noopener">Authority site</a>.</p>`:b.kind==="pden"?`<p class="credit">Adapted into Swedish from <i>${esc(b.en)}</i> by ${esc(b.author)}${b.life&&b.life!=="–"?" ("+esc(b.life)+")":""}, ${esc(b.year)}. Public domain. <a href="${esc(b.url)}" target="_blank" rel="noopener">Original text</a>.</p>`:`<p class="credit">Adapted and simplified from <i>${esc(b.title)}</i> by ${esc(b.author)} (${esc(b.life)}), ${esc(b.year)}. Public domain. <a href="${esc(b.url)}" target="_blank" rel="noopener">Original on Projekt Runeberg</a>.</p>`}
+    ${b.asof?`<p class="credit asof">Rules as of ${esc(b.asof)}. Amounts and rules change, so always check the authority's website.</p>`:""}
+    ${(()=>{ const pv=b.readings[b.readings.indexOf(r)-1]; return pv&&pv.terms&&pv.terms.length&&b.tab==="topics" ? `<details class="terms recap"><summary>Recap · key terms from Part ${pv.n}</summary><dl>${pv.terms.slice(0,8).map(t=>`<div><dt>${esc(t[0])}</dt><dd>${esc(t[1])}</dd></div>`).join("")}</dl></details>` : ""; })()}
     ${r.terms&&r.terms.length?`<details class="terms" open><summary>Key terms · ${r.terms.length}</summary><dl>${r.terms.map(t=>`<div><dt>${esc(t[0])}</dt><dd>${esc(t[1])}</dd></div>`).join("")}</dl></details>`:""}</div>`
     : `<div class="story-head"><h2>${st.emoji} ${esc(st.title)}</h2><p>${esc(st.en)} · ${st.level} · ${st.words} words</p>`;
   const verBar = isR ? `<div class="wrap vstick"><span class="seg" id="ver">${[["s","Simpler"],["auto","My level · "+LEVELS[lvl()].code],["h","Harder"]].map(([k,l])=>`<button class="${st.mode===k?"on":""}" data-v="${k}">${l}</button>`).join("")}</span></div>` : "";
@@ -360,10 +378,10 @@ function renderReader(st, opts){
   </div><div class="wrap" style="justify-content:center"><span class="pinfo" id="pinfo"></span></div></div>`;
   updatePlayer();
   $("#text").addEventListener("click", e => {
-    const tb = e.target.closest("[data-tr]"); if(tb){ const i=tb.dataset.tr, l=$(`[data-tl="${i}"]`); l.hidden=!l.hidden; tb.classList.toggle("on", !l.hidden); return; }
+    const tb = e.target.closest("[data-tr]"); if(tb){ const i=+tb.dataset.tr, l=$(`[data-tl="${i}"]`); l.hidden=!l.hidden; tb.classList.toggle("on", !l.hidden); const v=vget(st.id); v.all=false; const set=new Set(v.en||[]); if(l.hidden) set.delete(i); else set.add(i); v.en=[...set].sort((x,y)=>x-y); save(); return; }
     const w = e.target.closest(".w"); if(w) openWord(+w.dataset.i, +w.dataset.k, w);
   });
-  $("#allen").onclick = () => { const on = !$("#allen").classList.contains("on"); $("#allen").classList.toggle("on",on); document.querySelectorAll("[data-tl]").forEach(l=>l.hidden=!on); document.querySelectorAll("[data-tr]").forEach(b=>b.classList.toggle("on",on)); };
+  $("#allen").onclick = () => { const on = !$("#allen").classList.contains("on"); { const v=vget(st.id); v.all=on; v.en = on ? [] : []; save(); } $("#allen").classList.toggle("on",on); document.querySelectorAll("[data-tl]").forEach(l=>l.hidden=!on); document.querySelectorAll("[data-tr]").forEach(b=>b.classList.toggle("on",on)); };
   const fs = d => { S.settings.fs = Math.max(17, Math.min(32, S.settings.fs + d)); document.documentElement.style.setProperty("--fs", S.settings.fs+"px"); save(); };
   $("#fsm").onclick = () => fs(-2); $("#fsp").onclick = () => fs(2);
   $("#pp").onclick = () => player.playing ? pauseStory() : playStory();
@@ -374,19 +392,20 @@ function renderReader(st, opts){
     toast(S.settings.voice==="native" ? "Recorded Swedish voice" : (svVoice ? "Device voice: "+svVoice.name : "No Swedish voice on this device")); if(player.playing) playStory(); };
   $("#prac").onclick = () => openPractice(player.i);
   if(isR){
-    $("#ver").onclick = e => { const b=e.target.closest("[data-v]"); if(!b) return; if(b.classList.contains("on")) return; const anchor=readingAnchor(); const keepPlayer=player.i; const enOn=!!$("#allen") && $("#allen").classList.contains("on"); S.mode=b.dataset.v; save(); renderReader(makeView(st.r, S.mode), {anchor, keepPlayer, enOn}); toast(b.dataset.v==="s"?"Simpler version":b.dataset.v==="h"?"Harder version":"Your level: "+LEVELS[lvl()].desc); };
+    $("#ver").onclick = e => { const b=e.target.closest("[data-v]"); if(!b) return; if(b.classList.contains("on")) return; const anchor=readingAnchor(); const keepPlayer=player.i; const enOn=!!$("#allen") && $("#allen").classList.contains("on"); S.mode=b.dataset.v; vget(st.id).mode=b.dataset.v; save(); renderReader(makeView(st.r, S.mode), {anchor, keepPlayer, enOn}); toast(b.dataset.v==="s"?"Simpler version":b.dataset.v==="h"?"Harder version":"Your level: "+LEVELS[lvl()].desc); };
     bindCheck(st);
   }
   startSession(st);
   // bookmark: track the sentences scrolled past
   io = new IntersectionObserver(ents => ents.forEach(en => { if(en.isIntersecting && en.boundingClientRect.top < innerHeight*0.75) noteSeen(+en.target.dataset.i); }), {rootMargin:"0px 0px -25% 0px"});
   document.querySelectorAll(".sent").forEach(el=>io.observe(el));
+  const sv_ = S.view[st.id]; applySavedView(st);
   if(opts && opts.anchor){
     if(opts.keepPlayer != null){ player.i = Math.min(opts.keepPlayer, st.sentences.length-1); updatePlayer(); }
     if(opts.enOn){ $("#allen").classList.add("on"); document.querySelectorAll("[data-tl]").forEach(l=>l.hidden=false); document.querySelectorAll("[data-tr]").forEach(b=>b.classList.add("on")); }
     restoreAnchor(opts.anchor);
     requestAnimationFrame(() => restoreAnchor(opts.anchor));
-  } else if(bmHere > 0){ scrollToSent(bmHere, false); toast("Back where you stopped · sentence "+(bmHere+1)); } else window.scrollTo(0,0);
+  } else if(sv_ && sv_.a){ restoreAnchor(sv_.a); requestAnimationFrame(() => restoreAnchor(sv_.a)); setTimeout(() => restoreAnchor(sv_.a), 250); } else if(bmHere > 0){ scrollToSent(bmHere, false); toast("Back where you stopped · sentence "+(bmHere+1)); } else window.scrollTo(0,0);
 }
 function scrollToSent(i, smooth){ const el=$(`.sent[data-i="${i}"]`); if(el){ const y=el.getBoundingClientRect().top+scrollY-120; window.scrollTo({top:Math.max(0,y), behavior:smooth?"smooth":"auto"}); } }
 function sentHTML(s,i){ const tk=t=>t.w ? `<span class="w${inDeck(t.w)||(t.mp&&t.pk&&!isRemoved(t.pk))?" m":""}${isSaved(t.w)?" s":""}" data-i="${i}" data-k="${k(t)}">${esc(t.t)}</span>` : esc(t.t); const k=t=>s.toks.indexOf(t);
@@ -414,7 +433,7 @@ function checkHTML(st){
     <div class="opts">${opts.map(o=>`<button class="opt${picked!=null?(o===q.a?" right":o===picked?" wrong":""):""}" data-o="${esc(o)}" ${picked!=null?"disabled":""}>${esc(o)}</button>`).join("")}</div>
     <div class="ans"${picked==null?" hidden":""}>${picked===q.a?"Rätt! ✓":"Rätt svar: <b>"+esc(q.a)+"</b>"}</div></div>`; }).join("")}
   <div class="check-sum" id="csum"></div>
-  ${(()=>{ const i=READINGS.indexOf(r); const nx = i>=0 ? READINGS[i+1] : null; return nx ? `<button class="btn primary" data-go="#/read/${nx.id}">Next: Day ${nx.day} · ${esc(nx.title)} ›</button>` : `<button class="btn" data-go="#/">Back to the library</button>`; })()}</section>`;
+  ${(()=>{ const i=READINGS.indexOf(r); const nx = i>=0 ? READINGS[i+1] : null; if(i<0){ const bk=r.book, j=bk.readings.indexOf(r), np=bk.readings[j+1]; if(np && (bk.tab==='topics'||bk.tab==='golf')) return `<button class="btn primary" data-go="#/read/${np.id}">Next: Part ${np.n} · ${esc(np.title)} ›</button>`; } return nx ? `<button class="btn primary" data-go="#/read/${nx.id}">Next: Day ${nx.day} · ${esc(nx.title)} ›</button>` : `<button class="btn" data-go="#/">Back to the library</button>`; })()}</section>`;
 }
 function bindCheck(st){
   const box = $("#check"); if(!box) return; const r = st.r, p = rp(r.id);
@@ -562,6 +581,93 @@ function noteHTML(n){
   <p class="note">${n.sessions} reading sessions · ${n.readings} readings · ${n.sp} saved and ${n.lp} looked up per 100 words.</p>
   ${n.stopped && n.stopped.length ? `<div class="lbl" style="margin-top:10px">Words you've stopped looking up</div><div class="chips">${n.stopped.map(w=>`<span class="chip">${esc(w)}</span>`).join("")}</div>` : `<p class="note">Words you've stopped looking up will show here once you meet earlier look-ups again without tapping them.</p>`}</div>`;
 }
+
+/* ===== Weekly printable worksheets (offline, black & white, Letter) ===== */
+if(!S.ws || typeof S.ws!=="object") S.ws = {weeks:{}};
+const mondayOf = d => { const [y,m,dd]=d.split("-").map(Number); const t=new Date(y,m-1,dd); const k=(t.getDay()+6)%7; return addDays(d,-k); };
+function mkRng(seed){ let h=2166136261; for(const c of String(seed)){ h^=c.charCodeAt(0); h=Math.imul(h,16777619); } return () => { h+=0x6D2B79F5; let t=Math.imul(h^(h>>>15),1|h); t^=t+Math.imul(t^(t>>>7),61|t); return ((t^(t>>>14))>>>0)/4294967296; }; }
+function wsSources(wk){
+  const rec = S.ws.weeks[wk];
+  if(rec) return rec;
+  const end = addDays(wk,6), all = Object.values(RMAP);
+  let ids = all.filter(r => { const p=S.rp[r.id]; return p && p.doneOn && p.doneOn>=wk && p.doneOn<=end; }).map(r=>r.id);
+  let how = "completed this week";
+  if(ids.length<3){ const more = all.filter(r => { const p=S.rp[r.id]; return p && (p.max>=0 || p.done) && !ids.includes(r.id); }).sort((a,b)=>((S.rp[b.id].doneOn||"")+String(S.rp[b.id].max+1000)).localeCompare((S.rp[a.id].doneOn||"")+String(S.rp[a.id].max+1000))).map(r=>r.id); ids = ids.concat(more).slice(0,5); how = "your most recent readings"; }
+  if(ids.length<3){ ids = ids.concat(READINGS.slice(0,3).map(r=>r.id).filter(i=>!ids.includes(i))).slice(0,4); how = "the first readings (read more to personalise)"; }
+  const words = S.saved.filter(x=>x.kind!=="sentence").slice(0,60).map(x=>[x.sv,x.en||""]);
+  const rec2 = {ids, how, words, made:today()}; S.ws.weeks[wk] = rec2; save(); return rec2;
+}
+function wsBuild(wk){
+  const src = wsSources(wk), rnd = mkRng(wk);
+  const rs = src.ids.map(i=>RMAP[i]).filter(Boolean);
+  const shuf = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+  const sentsOf = list => shuf(list.flatMap(r => r.sents.map((s,i)=>({sv:s.s.sv, en:s.s.en||s.en, h:s.h.sv, r})))).filter(x=>x.sv.split(" ").length>=4 && x.sv.split(" ").length<=12);
+  const topicRs = rs.filter(r=>r.book.tab==="topics"), golfRs = rs.filter(r=>r.book.tab==="golf"||r.book.id==="golf");
+  const fallbackTopic = Object.values(RMAP).filter(r=>r.book.tab==="topics" && r.terms).slice(0,6), fallbackGolf = Object.values(RMAP).filter(r=>r.book.tab==="golf").slice(0,6);
+  const mainS = sentsOf(rs.length?rs:READINGS.slice(0,3));
+  const topS = sentsOf(topicRs.length?topicRs:fallbackTopic), golfS = sentsOf(golfRs.length?golfRs:fallbackGolf);
+  let terms = []; (topicRs.length?topicRs:fallbackTopic).forEach(r=>(r.terms||[]).forEach(t=>terms.push(t))); terms = shuf(terms);
+  let words = src.words.slice(); rs.forEach(r=>(r.terms||[]).forEach(t=>{ if(!/ /.test(t[0])) words.push(t); })); 
+  const seen = new Set(); words = shuf(words.filter(w=>w[1] && !seen.has(w[0].toLowerCase()) && seen.add(w[0].toLowerCase())));
+  const take = (arr,n,off=0) => arr.slice(off, off+n);
+  const key = [];
+  const L = (n=1) => `<div class="wl">${'<i></i>'.repeat(n)}</div>`;
+  const task = (num, instr, body, ans) => { key.push([num, ans]); return `<div class="tk"><div class="ti"><b>${num}.</b> ${instr}</div>${body}</div>`; };
+  const clo = s => { const ws = s.sv.replace(/[.!?]$/,"").split(" "); const cand = ws.map((w,i)=>[w,i]).filter(([w])=>w.replace(/[^\p{L}]/gu,"").length>=4); const pick = cand.length?cand[Math.floor(rnd()*cand.length)]:[ws[ws.length-1],ws.length-1]; const out = ws.map((w,i)=>i===pick[1]?"__________":w).join(" ")+"."; return {out, ans:pick[0].replace(/[^\p{L}\-]/gu,"")}; };
+  let n;
+  const mk = {
+    mean: (w,num) => task(num,`What does this mean in English? <b class="sv">${esc(w[0])}</b>`, L(1), esc(w[1])),
+    toSv: (w,num) => task(num,`Write in Swedish: <b>${esc(w[1])}</b> &nbsp;(starts with “${esc(w[0][0])}”)`, L(1), esc(w[0])),
+    use:  (w,num) => task(num,`Write a Swedish sentence with <b class="sv">${esc(w[0])}</b> (${esc(w[1])}).`, L(2), `Answers vary. Check that “${esc(w[0])}” is used correctly and the verb is in the right place.`),
+    cloze:(s,num) => { const c=clo(s); return task(num,`Fill in the missing word.`, `<div class="sv big">${esc(c.out)}</div><div class="hint">${esc(s.en)}</div>`+L(1), esc(c.ans)+" — "+esc(s.sv)); },
+    trans:(s,num) => task(num,`Write in Swedish:`, `<div class="big">${esc(s.en)}</div>`+L(2), esc(s.sv)+` <span class="alt">(similar wording is fine)</span>`),
+    order:(s,num) => { const ws=s.sv.replace(/[.!?]$/,"").split(" "); let sh=shuf(ws); if(sh.join(" ")===ws.join(" ")) sh=ws.slice().reverse(); return task(num,`Put the words in order and write the sentence. Start with a capital letter and end with a full stop.`, `<div class="jum">${sh.map(esc).join(" &nbsp;/&nbsp; ")}</div>`+L(2), esc(s.sv)); },
+    copy: (s,num) => task(num,`Read it twice, cover it, then write it from memory.`, `<div class="sv box">${esc(s.sv)}</div>`+L(2), esc(s.sv)),
+  };
+  const sheets = [];
+  const B = (title, theme, items) => sheets.push({title, theme, html: items.join("")});
+  // 1 vocab recall
+  { n=0; const W = words.length>=14?words:words.concat(shuf((rs[0]?rs[0].terms||[]:[]))); const it=[]; 
+    take(W,6,0).forEach(w=>it.push(mk.mean(w,++n))); take(W,4,6).forEach(w=>it.push(mk.toSv(w,++n))); take(W,4,10).forEach(w=>it.push(mk.use(w,++n))); take(mainS,2,0).forEach(s=>it.push(mk.copy(s,++n)));
+    B("Word recall","Words you have saved and met this week",it); }
+  // 2 word order & grammar
+  { n=0; const it=[]; take(mainS,6,2).forEach(s=>it.push(mk.order(s,++n))); take(mainS,4,8).forEach(s=>it.push(mk.cloze(s,++n))); take(mainS,3,12).forEach(s=>it.push(mk.trans(s,++n))); take(mainS,2,15).forEach(s=>it.push(mk.copy(s,++n)));
+    B("Word order & sentences","Build correct Swedish sentences (verb in second place in a main clause)",it); }
+  // 3 topic terms
+  { n=0; const it=[]; const T = terms.length>=8?terms:terms.concat(words); const m = take(T,8,0); const en = shuf(m.map(x=>x[1])); const letters="ABCDEFGH";
+    key.push([++n, m.map(x=>`${esc(x[0])} = ${esc(x[1])}`).join("; ")]);
+    it.push(`<div class="tk"><div class="ti"><b>${n}.</b> Match each Swedish term with its English meaning. Write the letter on the line.</div><div class="mt"><div>${m.map((x,i)=>`<p>${i+1}. <b class="sv">${esc(x[0])}</b> ____</p>`).join("")}</div><div>${en.map((x,i)=>`<p>${letters[i]}. ${esc(x)}</p>`).join("")}</div></div></div>`);
+    take(T,3,8).forEach(w=>it.push(mk.use(w,++n))); take(T,2,11).forEach(w=>it.push(task(++n,`Explain in your own words, in Swedish or English: <b class="sv">${esc(w[0])}</b>`, L(2), `Meaning: ${esc(w[1])}`)));
+    take(topS,4,0).forEach(s=>it.push(mk.cloze(s,++n))); take(topS,3,4).forEach(s=>it.push(mk.trans(s,++n))); take(topS,2,7).forEach(s=>it.push(mk.copy(s,++n)));
+    B("Topic terms","Technical words from your Learn-topics readings",it); }
+  // 4 golf & coaching
+  { n=0; const it=[]; take(golfS,5,0).forEach(s=>it.push(mk.trans(s,++n))); take(golfS,4,5).forEach(s=>it.push(mk.cloze(s,++n))); take(golfS,2,9).forEach(s=>it.push(mk.order(s,++n))); take(words,3,14).forEach(w=>it.push(mk.use(w,++n))); take(golfS,2,11).forEach(s=>it.push(mk.copy(s,++n)));
+    B("Golf & coaching","Phrases you could use on the course or when coaching",it); }
+  // 5 free writing
+  { n=0; const it=[]; const W = take(words,6,0).map(w=>w[0]);
+    it.push(task(++n,`Write 4–5 Swedish sentences about your day today. Try to use at least three of these words: <b class="sv">${W.slice(0,6).map(esc).join(", ")}</b>`, L(5), "Answers vary. Check word order, verb forms and that you used 3 target words."));
+    it.push(task(++n,`Write 4 Swedish sentences about the last reading you did. What happened or what did you learn?`, L(5), "Answers vary. Compare facts with the reading."));
+    it.push(task(++n,`Write 3 questions in Swedish you could ask a golf pro, a colleague or a new neighbour.`, L(4), "Answers vary. Questions should start with a question word or have the verb first (Har du…? Kan du…?)."));
+    take(words,4,6).forEach(w=>it.push(mk.use(w,++n))); take(mainS,3,17).forEach(s=>it.push(mk.trans(s,++n))); take(mainS,2,20).forEach(s=>it.push(mk.copy(s,++n)));
+    B("Free writing","Write in your own words",it); }
+  return {sheets, key, src};
+}
+function wsKeyHTML(num, ans){ return `<li><b>${num}.</b> ${ans}</li>`; }
+function renderWorksheets(wk){
+  wk = wk || mondayOf(today());
+  const ws = wsBuild(wk);
+  // key per sheet: wsBuild's key list is flat; split by restart of numbering
+  const groups = []; ws.key.forEach(([n,a])=>{ if(n===1) groups.push([]); groups[groups.length-1].push([n,a]); });
+  const weeks = Object.keys(S.ws.weeks).sort().reverse();
+  const nice = d => new Date(d+"T12:00").toLocaleDateString(undefined,{month:"long",day:"numeric",year:"numeric"});
+  const sheets = ws.sheets.map((s,i)=>`<section class="wsp"><header class="wsh"><div><b>Läsa · Writing practice ${i+1} of 5</b><br><span>${esc(s.title)} — ${esc(s.theme)}</span></div><div class="wsm">Week of ${nice(wk)}<br>Name ______________ Date ________</div></header><p class="wsn">About 15 minutes. Use a pencil. Say each answer aloud before you write.</p>${s.html}</section>`).join("");
+  const keys = `<section class="wsp wskey"><header class="wsh"><div><b>Answer key</b><br><span>Week of ${nice(wk)} · check your own work</span></div></header>${groups.map((g,i)=>`<h3>Worksheet ${i+1}: ${esc(ws.sheets[i].title)}</h3><ol class="kl">${g.map(([n,a])=>wsKeyHTML(n,a)).join("")}</ol>`).join("")}</section>`;
+  app.innerHTML = `<header class="top noprint"><div class="wrap"><h1>Worksheets</h1></div></header><div class="wrap noprint" style="padding-bottom:20px"><div class="card"><p style="margin-top:0"><b>Week of ${nice(wk)}</b> · built from ${esc(ws.src.how)} (${ws.src.ids.length} readings) and your saved words.</p><p class="note">5 worksheets (about 15 min each) plus an answer key on the last pages. Black &amp; white, US Letter. Works offline.</p><button class="btn" id="wsprint">🖨 Print all (5 sheets + key)</button> <button class="btn" id="wsback">← Progress</button>
+  ${weeks.length>1?`<p class="note">Earlier weeks:</p><div class="chips">${weeks.filter(w=>w!==wk).map(w=>`<button class="chip" data-go="#/ws/${w}">${nice(w)}</button>`).join("")}</div>`:""}</div></div><div class="wsdoc">${sheets}${keys}</div>`;
+  $("#wsprint").onclick = () => window.print(); $("#wsback").onclick = () => { location.hash = "#/progress"; };
+  window.scrollTo(0,0);
+}
+
 function renderProgress(){
   const A = S.adapt, L = lvl(), from = A.last || A.start || today();
   const st = weekStats(from, addDays(today(),1));
@@ -576,6 +682,7 @@ function renderProgress(){
   <div class="section"><h3>This week so far</h3><div class="card"><div class="today"><div class="stat"><b>${Math.round(st.wpm)||"–"}</b><span>words / min</span></div><div class="stat"><b>${st.words}</b><span>words read</span></div><div class="stat"><b>${Math.round(st.min)}</b><span>minutes</span></div><div class="stat"><b>${st.saves}</b><span>saved</span></div></div>
    <p class="note" style="margin:12px 0 0">${doneN} of ${READINGS.length} daily readings finished. Reading time only counts while a reading is open on screen and you're active (it pauses when you switch away).</p></div></div>
   <div class="section"><h3>Weekly notes</h3>${A.hist.length ? A.hist.slice().reverse().map(noteHTML).join("") : `<div class="card empty">Your first weekly note arrives 7 days after you start reading.</div>`}</div>
+  <div class="section"><h3>Worksheets</h3><div class="card"><p class="note" style="margin-top:0">A new set of 5 printable writing worksheets every week, made from what you have read and saved.</p><button class="btn" data-go="#/ws">🖨 This week's worksheets</button></div></div>
   <div class="section"><h3>Cards you removed</h3><div class="card"><p class="note" style="margin-top:0">When you tap "Knew it" the card is removed for good and the word is no longer highlighted. The words still appear in the readings. ${S.removed.length} removed.</p>
    ${S.removed.length?`<div class="chips">${S.removed.slice(-40).map(w=>`<button class="chip" data-restore="${esc(w)}">↩ ${esc(w)}</button>`).join("")}</div><button class="btn" id="restall">Restore all ${S.removed.length} cards</button>`:""}</div></div>
   <div class="section"><h3>Offline</h3><div class="card"><p class="note" style="margin-top:0">When Läsa is opened from a web address (for example on your home screen), the app and every clip you play are kept for offline use. You can also save all audio now.</p>
