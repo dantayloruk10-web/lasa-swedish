@@ -203,3 +203,8 @@ details.syl a{color:var(--accent);cursor:pointer}
   .jum,.box{border:1pt solid #000}
   .tk{break-inside:avoid}
 }
+
+/* ===== Shadowing ===== */
+.shok{font-weight:400}.shmiss{text-decoration:underline line-through;text-decoration-thickness:2px;font-weight:700}
+.shres{margin:10px 0;min-height:44px}.shscore{font-size:34px;font-weight:800}
+.trend{font-size:30px;letter-spacing:2px;margin:6px 0}.shtab{width:100%;border-collapse:collapse;font-size:14px}.shtab td,.shtab th{padding:4px 6px;border-bottom:1px solid #999;text-align:left}

@@ -269,7 +269,7 @@ document.addEventListener("click", e => { const tb = e.target.closest("[data-tab
 function levelChip(){ const L=lvl(); return `<span class="chip lvl">${LEVELS[L].name} · ${LEVELS[L].code}</span>`; }
 function nextCheck(){ const A=S.adapt; if(!A.start) return "Your first level check comes a week after you start reading."; const d=addDays(A.last||A.start,7); return "Next level check "+fmtDate(d)+"."; }
 function rowHTML(r){
-  const p = rp(r.id), L=lvl(), n=r.sents.length, w=readingWords(r, L), pct = p.done?100:Math.round(100*Math.max(0,p.max+1)/n);
+  const p = rp(r.id), L=lvl(), n=r.sents.length, w=readingWords(r, L), pct = shownPct(r.id, n, (S.view[r.id]&&S.view[r.id].mode)||S.mode);
   return `<button class="rrow${p.done?" done":""}" data-go="#/read/${r.id}"><span class="day">${r.day?("Day "+r.day):(r.book.tab==="topics"||r.book.readings.length>3?("Part "+r.n):"⛳")}</span><span class="rt"><b>${esc(r.title)}</b><small>${esc(r.en)} · ≈ ${estMin(w)} min · ${w} words · ${LEVELS[L].code}</small><span class="bar"><i style="width:${pct}%"></i></span></span><span class="tick">${p.done?"✓":pct?pct+"%":""}</span></button>`;
 }
 function renderLibrary(){
@@ -278,7 +278,7 @@ function renderLibrary(){
   let todayCard = "";
   if(tr){ const p=rp(tr.id), w=readingWords(tr,L), started=p.max>=0;
     todayCard = `<button class="card today-card" data-go="#/read/${tr.id}"><div class="lbl">Today's reading · Day ${tr.day} of ${READINGS.length}</div><h2>${tr.book.emoji} ${esc(tr.title)}</h2><p class="en">${esc(tr.book.title)} · ${esc(tr.book.author)}</p>
-    <div class="meta"><span class="chip">≈ ${estMin(w)} min</span><span class="chip">${w} words</span>${levelChip()}</div><div class="bar"><i style="width:${Math.round(100*Math.max(0,p.max+1)/tr.sents.length)}%"></i></div><div class="go">${started?"Continue where you stopped ›":"Start reading ›"}</div></button>`; }
+    <div class="meta"><span class="chip">≈ ${estMin(w)} min</span><span class="chip">${w} words</span>${levelChip()}</div><div class="bar"><i style="width:${shownPct(tr.id, tr.sents.length, (S.view[tr.id]&&S.view[tr.id].mode)||S.mode)}%"></i></div><div class="go">${started?"Continue where you stopped ›":"Start reading ›"}</div></button>`; }
   else todayCard = `<div class="card today-card"><div class="lbl">Today's reading</div><h2>🎉 All ${READINGS.length} daily readings done</h2><p class="en">Read them again at a harder level, or try a golf reading.</p></div>`;
   const bmCard = (bm && (!tr || S.bm.id!==tr.id)) ? `<button class="card slim" data-go="${S.bm.kind==="reading"?"#/read/":"#/story/"}${S.bm.id}"><span>🔖</span><span class="grow"><b>Bookmark</b><br><span class="note">${esc(bm.title)} · sentence ${S.bm.i+1}</span></span><span class="chip">Open</span></button>` : "";
   const noteCard = pendingNote && !pendingNote.seen ? `<button class="card slim note-card" data-go="#/progress"><span>📈</span><span class="grow"><b>Your weekly note is ready</b><br><span class="note">${pendingNote.L1>pendingNote.L0?"Level up to "+LEVELS[pendingNote.L1].name:pendingNote.L1<pendingNote.L0?"Easier this week: "+LEVELS[pendingNote.L1].name:"You stay at "+LEVELS[pendingNote.L1].name}</span></span><span class="chip">Read</span></button>` : "";
@@ -299,7 +299,7 @@ function renderLibrary(){
   <div class="grid">${D.stories.map(s=>{ const n=s.sentences.length, p=Math.min(n, (S.progress[s.id]||0)); const mk=new Set(); s.sentences.forEach(x=>x.toks.forEach(t=>t.m&&mk.add(t.w)));
     return `<button class="card story-card" data-go="#/story/${s.id}"><div class="emoji">${s.emoji}</div><h2>${esc(s.title)}</h2><p class="en">${esc(s.en)}</p>
     <div class="meta"><span class="chip">${s.level}</span><span class="chip">${esc(s.topic)}</span><span class="chip">${s.words} words</span><span class="chip">${mk.size} from your list</span></div>
-    <div class="bar"><i style="width:${Math.round(100*p/n)}%"></i></div></button>`}).join("")}</div>`;
+    <div class="bar"><i style="width:${shownPct(s.id, n, 'auto')}%"></i></div></button>`}).join("")}</div>`;
   const tabBody = tab==="novels" ? `<h3 class="sec">Novels · ${READINGS.length} daily readings</h3><div class="books">${novelBooks}</div><p class="soon">More public-domain novels will appear here after you finish these.</p>`
     : tab==="golf" ? `<h3 class="sec">Golf & coaching · short readings for the PGA course</h3><section class="book golfbox">${GOLF.map(rowHTML).join("")}</section><h3 class="sec">Golf books · classics retold in Swedish</h3><div class="books">${golfBooks}</div>${storiesHTML}`
     : `<p class="sub topicsub">Technical Swedish for tax, law, business, investing, finance and forestry. Each reading starts with a key-terms box.</p>${topicHTML}`;
@@ -340,11 +340,14 @@ function restoreAnchor(a){
   window.scrollTo(0, Math.max(0, y));
 }
 const vget = id => (S.view[id] = S.view[id] || {});
+function shownPct(id, n, mode){ const v=S.view[id]; if(!v||!v.shown||!n) return 0; const m = mode || v.mode || S.mode || "auto"; const k = v.shown[m]; return k ? Math.min(100, Math.round(100*k.length/n)) : 0; }
+function markShown(id, mode, idxs){ const v=vget(id); v.shown = v.shown || {}; const set = new Set(v.shown[mode]||[]); idxs.forEach(i=>set.add(i)); v.shown[mode] = [...set].sort((x,y)=>x-y); }
 function persistView(){ if(!document.getElementById("text") || !player.story) return; const v = vget(player.story.id); v.a = readingAnchor(); v.t = Date.now(); save(); }
 let _scT = null;
 window.addEventListener("scroll", () => { if(!document.getElementById("text")) return; clearTimeout(_scT); _scT = setTimeout(persistView, 300); }, {passive:true});
 window.addEventListener("pagehide", persistView);
 document.addEventListener("visibilitychange", () => { if(document.visibilityState==="hidden") persistView(); });
+function updEnPct(st){ const el=document.getElementById("enpct"); if(!el) return; const m=st.mode||"auto", v=S.view[st.id], n=(v&&v.shown&&v.shown[m]||[]).length; el.textContent = "English shown: "+n+" of "+st.sentences.length+" · "+shownPct(st.id, st.sentences.length, m)+"%"; }
 function applySavedView(st){ const v = S.view[st.id]; if(!v) return; const en = new Set(v.en||[]);
   if(v.all){ const b=$("#allen"); if(b){ b.classList.add("on"); document.querySelectorAll("[data-tl]").forEach(l=>l.hidden=false); document.querySelectorAll("[data-tr]").forEach(x=>x.classList.add("on")); } }
   else en.forEach(i => { const l=$(`[data-tl="${i}"]`), b=$(`[data-tr="${i}"]`); if(l){ l.hidden=false; } if(b) b.classList.add("on"); }); }
@@ -365,7 +368,7 @@ function renderReader(st, opts){
   app.innerHTML = `<header class="top"><div class="wrap"><button class="iconbtn" data-go="#/" aria-label="Back">‹ Back</button><h1>${esc(st.title)}</h1>
    <button class="iconbtn" id="fsm" aria-label="Smaller text">A−</button><button class="iconbtn" id="fsp" aria-label="Larger text">A+</button><button class="iconbtn" id="allen" aria-label="Show all English">EN</button></div>${verBar}</header>
   <div class="wrap">${head}
-  <div class="legend"><span>Tap any word</span><span class="mk">on your list</span><span class="sv">saved</span><span><b class="trb" style="margin:0">EN</b> = sentence in English</span></div></div>
+  <div class="legend"><span>Tap any word</span><span class="mk">on your list</span><span class="sv">saved</span><span><b class="trb" style="margin:0">EN</b> = sentence in English</span><span id="enpct"></span></div></div>
   <div class="text" id="text">${st.sentences.map((s,i)=>`${sentHTML(s,i)}<span class="tline" data-tl="${i}" hidden>${esc(s.en)}</span> `).join("")}</div>
   ${isR ? checkHTML(st) : ""}</div>
   <div class="player"><div class="wrap">
@@ -374,14 +377,15 @@ function renderReader(st, opts){
    <button class="pbtn main" id="pp" aria-label="Play">${IC.play}</button>
    <button class="pbtn" id="next" aria-label="Next sentence">${IC.next}</button>
    <button class="pchip" id="prac" aria-label="Read-aloud practice">${IC.mic}</button>
+   <button class="pchip" id="shadow" aria-label="Shadowing">🗣</button>
    <button class="pchip" id="voice" aria-label="Voice">${S.settings.voice==="native"?"Native":"Device"}</button>
   </div><div class="wrap" style="justify-content:center"><span class="pinfo" id="pinfo"></span></div></div>`;
   updatePlayer();
   $("#text").addEventListener("click", e => {
-    const tb = e.target.closest("[data-tr]"); if(tb){ const i=+tb.dataset.tr, l=$(`[data-tl="${i}"]`); l.hidden=!l.hidden; tb.classList.toggle("on", !l.hidden); const v=vget(st.id); v.all=false; const set=new Set(v.en||[]); if(l.hidden) set.delete(i); else set.add(i); v.en=[...set].sort((x,y)=>x-y); save(); return; }
+    const tb = e.target.closest("[data-tr]"); if(tb){ const i=+tb.dataset.tr, l=$(`[data-tl="${i}"]`); l.hidden=!l.hidden; tb.classList.toggle("on", !l.hidden); const v=vget(st.id); v.all=false; const set=new Set(v.en||[]); if(l.hidden) set.delete(i); else set.add(i); v.en=[...set].sort((x,y)=>x-y); if(!l.hidden) markShown(st.id, st.mode||"auto", [i]); save(); updEnPct(st); return; }
     const w = e.target.closest(".w"); if(w) openWord(+w.dataset.i, +w.dataset.k, w);
   });
-  $("#allen").onclick = () => { const on = !$("#allen").classList.contains("on"); { const v=vget(st.id); v.all=on; v.en = on ? [] : []; save(); } $("#allen").classList.toggle("on",on); document.querySelectorAll("[data-tl]").forEach(l=>l.hidden=!on); document.querySelectorAll("[data-tr]").forEach(b=>b.classList.toggle("on",on)); };
+  $("#allen").onclick = () => { const on = !$("#allen").classList.contains("on"); { const v=vget(st.id); v.all=on; v.en = []; if(on) markShown(st.id, st.mode||"auto", st.sentences.map((_,k)=>k)); save(); updEnPct(st); } $("#allen").classList.toggle("on",on); document.querySelectorAll("[data-tl]").forEach(l=>l.hidden=!on); document.querySelectorAll("[data-tr]").forEach(b=>b.classList.toggle("on",on)); };
   const fs = d => { S.settings.fs = Math.max(17, Math.min(32, S.settings.fs + d)); document.documentElement.style.setProperty("--fs", S.settings.fs+"px"); save(); };
   $("#fsm").onclick = () => fs(-2); $("#fsp").onclick = () => fs(2);
   $("#pp").onclick = () => player.playing ? pauseStory() : playStory();
@@ -391,6 +395,7 @@ function renderReader(st, opts){
   $("#voice").onclick = () => { S.settings.voice = S.settings.voice==="native"?"device":"native"; save(); $("#voice").textContent = S.settings.voice==="native"?"Native":"Device";
     toast(S.settings.voice==="native" ? "Recorded Swedish voice" : (svVoice ? "Device voice: "+svVoice.name : "No Swedish voice on this device")); if(player.playing) playStory(); };
   $("#prac").onclick = () => openPractice(player.i);
+  $("#shadow").onclick = () => openShadow(player.i);
   if(isR){
     $("#ver").onclick = e => { const b=e.target.closest("[data-v]"); if(!b) return; if(b.classList.contains("on")) return; const anchor=readingAnchor(); const keepPlayer=player.i; const enOn=!!$("#allen") && $("#allen").classList.contains("on"); S.mode=b.dataset.v; vget(st.id).mode=b.dataset.v; save(); renderReader(makeView(st.r, S.mode), {anchor, keepPlayer, enOn}); toast(b.dataset.v==="s"?"Simpler version":b.dataset.v==="h"?"Harder version":"Your level: "+LEVELS[lvl()].desc); };
     bindCheck(st);
@@ -399,7 +404,7 @@ function renderReader(st, opts){
   // bookmark: track the sentences scrolled past
   io = new IntersectionObserver(ents => ents.forEach(en => { if(en.isIntersecting && en.boundingClientRect.top < innerHeight*0.75) noteSeen(+en.target.dataset.i); }), {rootMargin:"0px 0px -25% 0px"});
   document.querySelectorAll(".sent").forEach(el=>io.observe(el));
-  const sv_ = S.view[st.id]; applySavedView(st);
+  const sv_ = S.view[st.id]; applySavedView(st); updEnPct(st);
   if(opts && opts.anchor){
     if(opts.keepPlayer != null){ player.i = Math.min(opts.keepPlayer, st.sentences.length-1); updatePlayer(); }
     if(opts.enOn){ $("#allen").classList.add("on"); document.querySelectorAll("[data-tl]").forEach(l=>l.hidden=false); document.querySelectorAll("[data-tr]").forEach(b=>b.classList.add("on")); }
@@ -668,6 +673,124 @@ function renderWorksheets(wk){
   window.scrollTo(0,0);
 }
 
+
+/* ===== Shadowing mode: listen, say it, get graded (offline model -> online recogniser -> self-rating) ===== */
+if(!S.shadow || typeof S.shadow!=="object") S.shadow = {hist:{}, sent:{}, best:0};
+const SHN = w => String(w).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
+function lev(a,b){ const m=a.length,n=b.length; if(!m) return n; if(!n) return m; let p=Array.from({length:n+1},(_,j)=>j); for(let i=1;i<=m;i++){ const c=[i]; for(let j=1;j<=n;j++) c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1)); p=c; } return p[n]; }
+const shEq = (a,b) => a===b || (a.length>=5 && b.length>=5 && lev(a,b)<=1);
+function shGrade(target, hyp){
+  const tw = target.split(/\s+/).filter(w=>SHN(w)), T = tw.map(SHN), H = String(hyp||"").split(/\s+/).map(SHN).filter(Boolean);
+  const n=T.length, m=H.length, dp=Array.from({length:n+1},()=>new Array(m+1).fill(0));
+  for(let i=1;i<=n;i++) for(let j=1;j<=m;j++) dp[i][j] = shEq(T[i-1],H[j-1]) ? dp[i-1][j-1]+1 : Math.max(dp[i-1][j],dp[i][j-1]);
+  const hit = new Array(n).fill(false); let i=n, j=m;
+  while(i>0 && j>0){ if(shEq(T[i-1],H[j-1]) && dp[i][j]===dp[i-1][j-1]+1){ hit[i-1]=true; i--; j--; } else if(dp[i-1][j]>=dp[i][j-1]) i--; else j--; }
+  const ok = hit.filter(Boolean).length;
+  return {words:tw, hit, score: n ? Math.round(100*ok/n) : 0};
+}
+function shLog(key, score, method, missed){
+  const t = today(), h = (S.shadow.hist[t] = S.shadow.hist[t] || {n:0, sum:0, best:0}), o = S.shadow.sent[key] || {tries:0};
+  h.n++; h.sum += score; h.best = Math.max(h.best, score); S.shadow.best = Math.max(S.shadow.best||0, score);
+  S.shadow.sent[key] = {score, last:t, tries:o.tries+1, method, missed: missed||[], due: score<70 ? addDays(t,3) : null};
+  save();
+}
+function shStreak(){ let n=0, d=today(); if(!S.shadow.hist[d]) d = addDays(d,-1); while(S.shadow.hist[d]){ n++; d = addDays(d,-1); } return n; }
+function shDue(prefix){ const t=today(); return Object.entries(S.shadow.sent).filter(([k,v])=>v.due && v.due<=t && (!prefix || k.startsWith(prefix+":"))).map(([k])=>k); }
+const SR_CLS = window.SpeechRecognition || window.webkitSpeechRecognition;
+async function shEngine(){
+  try{ const m = await import("./stt/stt.js"); if(await m.modelCached()) return {kind:"offline", m}; }catch(e){}
+  if(SR_CLS && navigator.onLine) return {kind:"online"};
+  return {kind:"record"};
+}
+const ENG_LABEL = {offline:"on-device model (works offline)", online:"online speech recognition", record:"record yourself and rate yourself"};
+async function blobTo16k(blob){ const ab = await blob.arrayBuffer(); const ctx = new (window.AudioContext||window.webkitAudioContext)(); const buf = await new Promise((res,rej)=>ctx.decodeAudioData(ab,res,rej)); try{ctx.close();}catch(e){}
+  const off = new OfflineAudioContext(1, Math.max(1600,Math.ceil(buf.duration*16000)), 16000), src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start(); return (await off.startRendering()).getChannelData(0); }
+function shMarkHTML(g){ return g.words.map((w,i)=> g.hit[i] ? `<span class="shok">${esc(w)}</span>` : `<span class="shmiss">${esc(w)}</span>`).join(" "); }
+let shSess = {n:0, sum:0, missed:{}};
+function openShadow(i){
+  const st = player.story; if(!st) return; pauseStory(); i = Math.max(0, Math.min(st.sentences.length-1, i)); player.i = i; highlight(i); updatePlayer();
+  const s = st.sentences[i], key = st.id+":"+i, prev = S.shadow.sent[key], due = shDue(st.id).length;
+  const canRec = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  $(".sheet").innerHTML = `<div class="grab"></div><div class="wrap prac shad">
+   <div class="wordrow"><span class="lbl" style="flex:1;margin:0">Shadowing · sentence ${i+1} of ${st.sentences.length}</span><button class="iconbtn" id="xs" aria-label="Close">✕</button></div>
+   <div class="psv" id="shsv">${esc(s.sv)}</div><div class="sen">${esc(s.en)}</div>
+   <p class="note" id="sheng">Grading by: …</p>
+   <div class="row"><button class="btn" id="shl">▶ Listen</button><button class="btn primary" id="shs">🎤 Listen, then say it</button></div>
+   <div id="shres" class="shres" aria-live="polite">${prev?`Last time: <b>${prev.score}%</b> (${prev.last}).`:"Listen to the native voice, then say the sentence out loud."}</div>
+   <div id="shmiss"></div>
+   <div class="row" style="margin-top:8px"><button class="btn" id="shprev">‹ Previous</button><button class="btn" id="shnext">Next sentence ›</button></div>
+   ${due?`<div class="row"><button class="btn" id="shdue">↻ Weak sentences due (${due})</button></div>`:""}
+   <p class="note" id="shsum">${shSess.n?`This session: ${shSess.n} sentence${shSess.n>1?"s":""}, average ${Math.round(shSess.sum/shSess.n)}%.`:""}</p>
+   <p class="note">Honest note: the score shows how clearly the recogniser understood each word you said. It is not a judgement of your accent. Sentences under 70% come back in 3 days.</p></div>`;
+  const msg = t => { $("#shres").innerHTML = t; };
+  let eng = {kind:"record"}; shEngine().then(e => { eng = e; const el=$("#sheng"); if(el) el.textContent = "Grading by: " + ENG_LABEL[e.kind] + (canRec||e.kind==="online"?"":" (microphone not available)"); });
+  $("#xs").onclick = () => { stopRec(); try{ shRecog && shRecog.abort(); }catch(e){} closeSheet(); };
+  $("#shprev").onclick = () => openShadow(i-1); $("#shnext").onclick = () => openShadow(i+1);
+  const dueB = $("#shdue"); if(dueB) dueB.onclick = () => { const k = shDue(st.id).map(x=>+x.split(":")[1]).sort((a,b)=>a-b); const nx = k.find(x=>x!==i) ?? k[0]; if(nx!=null) openShadow(nx); };
+  $("#shl").onclick = () => { stopAll(); play(s.a, s.sv); };
+  const finish = (score, method, g, hyp) => {
+    const missed = g ? g.words.filter((w,k)=>!g.hit[k]) : [];
+    shLog(key, score, method, missed.map(SHN)); shSess.n++; shSess.sum += score; missed.forEach(w=>{ shSess.missed[SHN(w)] = w.replace(/[^\p{L}\-]/gu,"").toLowerCase(); });
+    if(g) $("#shsv").innerHTML = shMarkHTML(g);
+    msg(`<span class="shscore">${score}%</span> ${method==="self"?"(your own rating)":""}${hyp!=null?`<br><span class="note">Heard: “${esc(hyp)||"…nothing clear"}”</span>`:""}<br><span class="note">${score>=85?"Very clear.":score>=70?"Good. A few words were unclear.":"Underlined words were missed. Listen again and try once more; this sentence will come back in 3 days."}</span>`);
+    const mm = $("#shmiss"); mm.innerHTML = missed.length ? `<p class="note" style="margin:6px 0 2px">Missed words (tap to add to flashcards):</p><div class="chips">${missed.map(w=>`<button class="chip shchip" data-w="${esc(w.replace(/[^\p{L}\-]/gu,"").toLowerCase())}">☆ ${esc(w)}</button>`).join("")}</div>` : "";
+    mm.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { const w=b.dataset.w, e=D.lex[w]; saveItem({sv:w, en:(e&&e[0])||"", kind:"word"}, b, w); });
+    const sm = $("#shsum"); if(sm) sm.textContent = `This session: ${shSess.n} sentence${shSess.n>1?"s":""}, average ${Math.round(shSess.sum/shSess.n)}%.`;
+  };
+  const selfRate = (why, url) => { msg(`${why}<br>${url?`<button class="btn" id="shbk">▶ Voice, then me</button> `:""}How did it go? <div class="row" style="margin-top:6px"><button class="btn" data-r="33">1 · Hard</button><button class="btn" data-r="67">2 · OK</button><button class="btn" data-r="100">3 · Good</button></div>`);
+    const bk = $("#shbk"); if(bk) bk.onclick = () => { me.pause(); play(s.a, s.sv, () => setTimeout(()=>{ me.src=url; me.play().catch(()=>{}); }, 400)); };
+    document.querySelectorAll("#shres [data-r]").forEach(b => b.onclick = () => finish(+b.dataset.r, "self", null, null)); };
+  const gradeText = hyps => { let best = null; (Array.isArray(hyps)?hyps:[hyps]).forEach(h => { const g = shGrade(s.sv, h); if(!best || g.score>best.g.score) best = {g, h}; }); finish(best.g.score, eng.kind, best.g, best.h); };
+  const say = async () => {
+    const btn = $("#shs");
+    if(rec && rec.state==="recording"){ stopRec(); return; }
+    if(eng.kind==="online"){
+      try{ shRecog = new SR_CLS(); shRecog.lang = "sv-SE"; shRecog.interimResults = false; shRecog.maxAlternatives = 3; let got = false;
+        shRecog.onresult = ev => { got = true; const r = ev.results[0], alts = []; for(let k=0;k<r.length;k++) alts.push(r[k].transcript); gradeText(alts); };
+        shRecog.onerror = ev => { got = true; if(ev.error==="not-allowed" || ev.error==="service-not-allowed") selfRate("The microphone or speech recognition is blocked (allow it in Settings › Safari › Microphone and Speech Recognition). Say it aloud and rate yourself."); else if(ev.error==="no-speech") msg("I didn't hear anything. Try again."); else { eng = {kind:"record"}; msg("Online recognition isn't available now (" + esc(ev.error) + "). Switched to record + self-rating; tap again."); } };
+        shRecog.onend = () => { if(btn){ btn.textContent = "🎤 Listen, then say it"; btn.classList.remove("recording"); } if(!got) msg("I didn't hear anything. Try again."); };
+        shRecog.start(); btn.textContent = "Listening… speak now"; btn.classList.add("recording"); msg("Listening…");
+      }catch(e){ selfRate("Speech recognition couldn't start. Say it aloud and rate yourself."); }
+      return;
+    }
+    try{
+      recStream = recStream && recStream.active ? recStream : await navigator.mediaDevices.getUserMedia({audio:true});
+    }catch(err){ selfRate("The microphone isn't available (permission refused or no microphone). Say it aloud and rate yourself."); return; }
+    try{
+      const chunks = []; rec = new MediaRecorder(recStream);
+      rec.ondataavailable = e => { if(e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = async () => { btn.textContent = "🎤 Listen, then say it"; btn.classList.remove("recording"); if(!chunks.length){ msg("Nothing was recorded. Try again."); return; }
+        const blob = new Blob(chunks, {type: rec.mimeType || "audio/webm"}); const url = URL.createObjectURL(blob); if(recs[key]) URL.revokeObjectURL(recs[key]); recs[key] = url;
+        if(eng.kind==="offline"){ msg("Checking what you said on this device…"); try{ const a = await blobTo16k(blob); gradeText(await eng.m.transcribe(a, 16000)); }catch(e){ selfRate("The offline model couldn't run here (" + esc(String(e&&e.message||e)).slice(0,80) + ").", url); } }
+        else selfRate("Recorded.", url); };
+      rec.start(); btn.textContent = "■ Done"; btn.classList.add("recording"); msg("Recording… say the sentence, then tap Done.");
+      setTimeout(()=>{ if(rec && rec.state==="recording") stopRec(); }, 15000);
+    }catch(e){ selfRate("Recording isn't supported here. Say it aloud and rate yourself."); }
+  };
+  $("#shs").onclick = () => { if(rec && rec.state==="recording" || (shRecog && $("#shs").classList.contains("recording"))){ if(eng.kind==="online"){ try{shRecog.stop();}catch(e){} } else stopRec(); return; } stopAll(); play(s.a, s.sv, () => setTimeout(say, 250)); };
+  $(".sheet").onclick = null;
+  $(".sheet").classList.add("open"); $(".backdrop").classList.add("open"); $(".sheet").scrollTop=0;
+}
+let shRecog = null;
+function shTrendHTML(){
+  const days = Object.keys(S.shadow.hist).sort().slice(-14);
+  if(!days.length) return `<p class="note" style="margin-top:0">No shadowing yet. Open any reading and tap 🗣 to listen, say it, and get a score.</p>`;
+  const bars = "▁▂▃▄▅▆▇█", avg = d => Math.round(S.shadow.hist[d].sum / S.shadow.hist[d].n);
+  const due = shDue().length;
+  return `<p style="margin-top:0"><b>${shStreak()}</b>-day streak · best sentence <b>${S.shadow.best||0}%</b> · ${due} weak sentence${due===1?"":"s"} due</p>
+   <p class="trend" aria-label="Daily average score">${days.map(d=>bars[Math.min(7,Math.floor(avg(d)/12.5))]).join("")}</p>
+   <table class="shtab"><tr><th>Day</th><th>Sentences</th><th>Average</th><th>Best</th></tr>${days.slice(-7).reverse().map(d=>`<tr><td>${d.slice(5)}</td><td>${S.shadow.hist[d].n}</td><td>${avg(d)}%</td><td>${S.shadow.hist[d].best}%</td></tr>`).join("")}</table>`;
+}
+async function shModelCard(){
+  const box = $("#shmodel"); if(!box) return;
+  let m = null; try{ m = await import("./stt/stt.js"); }catch(e){ box.innerHTML = `<p class="note" style="margin-top:0">The offline speech model needs the installed web app (not the single-file copy). Online recognition and self-rating still work.</p>`; return; }
+  const cached = await m.modelCached(), bytes = cached ? await m.cacheBytes() : 0;
+  box.innerHTML = cached ? `<p style="margin-top:0">✓ Offline speech model is on this device (${Math.round(bytes/1048576)} MB). Shadowing is graded without internet.</p><button class="btn" id="mdel">Delete offline speech model</button>`
+   : `<p class="note" style="margin-top:0">Download once (about 125 MB, use Wi-Fi) so shadowing is graded on this device without internet. Model: KB-Whisper tiny (Swedish, Apache-2.0). Needs a recent iPad with a few hundred MB of free memory.</p><button class="btn" id="mdl">⬇ Download offline speech model (~125 MB)</button><p class="note" id="mprog"></p>`;
+  const d = $("#mdl"); if(d) d.onclick = async () => { d.disabled = true; try{ await m.download(p => { const el=$("#mprog"); if(el) el.textContent = "Downloading… " + p.pct + "%" + (p.total?` (${Math.round(p.loaded/1048576)} of ${Math.round(p.total/1048576)} MB)`:""); }); }catch(e){ const el=$("#mprog"); if(el) el.textContent = "Download failed: " + String(e&&e.message||e).slice(0,100) + ". Try again on Wi-Fi."; d.disabled=false; return; } shModelCard(); };
+  const x = $("#mdel"); if(x) x.onclick = async () => { await m.removeModel(); shModelCard(); };
+}
+
 function renderProgress(){
   const A = S.adapt, L = lvl(), from = A.last || A.start || today();
   const st = weekStats(from, addDays(today(),1));
@@ -682,12 +805,14 @@ function renderProgress(){
   <div class="section"><h3>This week so far</h3><div class="card"><div class="today"><div class="stat"><b>${Math.round(st.wpm)||"–"}</b><span>words / min</span></div><div class="stat"><b>${st.words}</b><span>words read</span></div><div class="stat"><b>${Math.round(st.min)}</b><span>minutes</span></div><div class="stat"><b>${st.saves}</b><span>saved</span></div></div>
    <p class="note" style="margin:12px 0 0">${doneN} of ${READINGS.length} daily readings finished. Reading time only counts while a reading is open on screen and you're active (it pauses when you switch away).</p></div></div>
   <div class="section"><h3>Weekly notes</h3>${A.hist.length ? A.hist.slice().reverse().map(noteHTML).join("") : `<div class="card empty">Your first weekly note arrives 7 days after you start reading.</div>`}</div>
+  <div class="section"><h3>Shadowing</h3><div class="card">${shTrendHTML()}<div id="shmodel" style="margin-top:10px"></div></div></div>
   <div class="section"><h3>Worksheets</h3><div class="card"><p class="note" style="margin-top:0">A new set of 5 printable writing worksheets every week, made from what you have read and saved.</p><button class="btn" data-go="#/ws">🖨 This week's worksheets</button></div></div>
   <div class="section"><h3>Cards you removed</h3><div class="card"><p class="note" style="margin-top:0">When you tap "Knew it" the card is removed for good and the word is no longer highlighted. The words still appear in the readings. ${S.removed.length} removed.</p>
    ${S.removed.length?`<div class="chips">${S.removed.slice(-40).map(w=>`<button class="chip" data-restore="${esc(w)}">↩ ${esc(w)}</button>`).join("")}</div><button class="btn" id="restall">Restore all ${S.removed.length} cards</button>`:""}</div></div>
   <div class="section"><h3>Offline</h3><div class="card"><p class="note" style="margin-top:0">When Läsa is opened from a web address (for example on your home screen), the app and every clip you play are kept for offline use. You can also save all audio now.</p>
    <button class="btn" id="offl">⬇ Save all audio for offline</button><p class="note" id="offm"></p></div></div></div>`;
   $("#offl").onclick = saveOffline;
+  shModelCard();
   document.querySelectorAll("[data-restore]").forEach(b => b.onclick = () => { S.removed = S.removed.filter(r => r!==b.dataset.restore); deckChanged(); save(); renderProgress(); });
   const ra = $("#restall"); if(ra) ra.onclick = () => { S.removed = []; deckChanged(); save(); renderProgress(); toast("All cards restored"); };
 }
