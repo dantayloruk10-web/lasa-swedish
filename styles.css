@@ -430,3 +430,4 @@ details.cset{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}de
 .drill .cnext .nl small{text-transform:none;letter-spacing:0;font-weight:500}
 
 :root[data-theme="dark"]{color-scheme:dark}
+.wleft{font-size:16px;margin:4px 0 0}.wleft b{font-size:22px}

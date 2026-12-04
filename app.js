@@ -81,12 +81,15 @@ const cleanNote = n => String(n||"").replace(/\s*\|?\s*set:.*$/i,"").trim();
 const isRemoved = sv => S.removed.includes(String(sv).toLowerCase());
 let _deck = null;
 const SUF = new Set(["n","en","et","t","na","erna","arna","orna","ar","er","or","s","a","e","ens","ets","ns","as","de","ade","at","ande"]);
-function deckSet(){ if(_deck) return _deck; _deck = new Set(); S.saved.forEach(x => { if(x.kind!=="sentence") _deck.add(x.sv.toLowerCase()); }); masterAll.forEach(x => { const k=x.sv.toLowerCase(); if(!isRemoved(k)) _deck.add(k); }); return _deck; }
+function deckSet(){ if(_deck) return _deck; _deck = new Set(); S.saved.forEach(x => { if(x.kind!=="sentence" && !isRemoved(x.sv)) _deck.add(x.sv.toLowerCase()); }); masterAll.forEach(x => { const k=x.sv.toLowerCase(); if(!isRemoved(k)) _deck.add(k); }); return _deck; }
 function inDeck(w){ const D_ = deckSet(); if(D_.has(w)) return true;
   for(let i=Math.max(3,w.length-5); i<w.length; i++){ const b=w.slice(0,i), suf=w.slice(i); if(SUF.has(suf) && b.length>=4 && D_.has(b)) return true; if(b.length>=3 && ["ar","ade","at","ande","as"].includes(suf) && D_.has(b+"a") ) return true; }
   return false; }
 function deckChanged(){ _deck = null; }
 const isSaved = sv => S.saved.some(x => x.sv.toLowerCase() === sv.toLowerCase());
+/* ONE list: words he had from before (words.json) + words he adds while reading, minus the ones he knows ("Knew it"). Built at runtime; lasa_v1 keeps its old keys. */
+let _mkeys = null; const masterKeys = () => _mkeys || (_mkeys = new Set(masterAll.map(x => x.sv.toLowerCase())));
+const onList = it => { const k = keyOf(it); return !isRemoved(k) && (isSaved(it.sv) || masterKeys().has(k)); };
 function toast(t){ const el=$(".toast"); el.textContent=t; el.classList.add("show"); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove("show"),1800); }
 
 /* ---------- dates & spaced repetition ---------- */
@@ -101,19 +104,18 @@ const keyOf = x => x.sv.toLowerCase();
 function grade(item, ok){
   const k = keyOf(item), t = today();
   const r = S.srs[k] || {box:0, seen:t, hist:[]};
-  if(ok){ r.due = addDays(t, STEPS[Math.min(r.box, STEPS.length-1)]); r.box++; if(!S.removed.includes(k)) S.removed.push(k); S.saved = S.saved.filter(y => keyOf(y)!==k); deckChanged(); }
+  if(ok){ r.due = addDays(t, STEPS[Math.min(r.box, STEPS.length-1)]); r.box++; if(!S.removed.includes(k)) S.removed.push(k); deckChanged(); }
   else { r.box = 0; r.due = addDays(t, 3); }
   r.last = t; r.hist = (r.hist||[]).concat([[t, ok?1:0]]).slice(-20);
   S.srs[k] = r; save(); return r.due;
 }
 function pool(){
-  const saved = S.saved.filter(x=>!isRemoved(x.sv)).map(x => Object.assign({src:"saved"}, x));
-  if(S.settings.pool === "saved") return saved;
+  /* newest added words first, then the rest of the list mixed words/phrases; one entry per word; known words left out */
+  const added = S.saved.filter(x=>!isRemoved(x.sv)).map(x => Object.assign({src:"saved"}, x));
   const ws = masterAll.filter(x=>x.kind==="word"&&!isRemoved(x.sv)), ps = masterAll.filter(x=>x.kind==="phrase"&&!isRemoved(x.sv)), mix=[];
   for(let i=0;i<Math.max(ws.length,ps.length);i++){ if(ws[i]) mix.push(ws[i]); if(ps[i]) mix.push(ps[i]); }
-  if(S.settings.pool === "list") return mix;
   const seen = new Set(), out = [];
-  saved.concat(mix).forEach(x => { const k=keyOf(x); if(!seen.has(k)){ seen.add(k); out.push(x);} });
+  added.concat(mix).forEach(x => { const k=keyOf(x); if(!seen.has(k)){ seen.add(k); out.push(x);} });
   return out;
 }
 function sessionItems(){
@@ -245,7 +247,7 @@ function noteSeen(i){
   if(!sess) return;
   if(i > sess.max) sess.max = i;
   const v = player.story; if(!v) return;
-  if(v.kind==="reading"){ const p = rp(v.id); if(i > p.max){ p.max = i; } if(p.max >= v.sentences.length-1 && !p.done){ p.done = 1; p.doneOn = today(); toast("Finished! Try the quick check below."); } }
+  if(v.kind==="reading"){ const p = rp(v.id); if(i > p.max){ p.max = i; } if(p.max >= v.sentences.length-1 && !p.done){ p.done = 1; p.doneOn = today(); toast("End of this part. Tap the EN buttons you skipped to finish it."); } }
   else S.progress[v.id] = Math.max(S.progress[v.id]||0, i+1);
   S.bm = {id:v.id, kind:v.kind, i, t:Date.now()}; save();
 }
@@ -328,12 +330,13 @@ document.addEventListener("click", e => { const tb = e.target.closest("[data-tab
 /* ---------- library ---------- */
 function levelChip(){ const L=lvl(); return `<span class="chip lvl">${LEVELS[L].name} · ${LEVELS[L].code}</span>`; }
 function nextCheck(){ const A=S.adapt; if(!A.start) return "Your first level check comes a week after you start reading."; const d=addDays(A.last||A.start,7); return "Next level check "+fmtDate(d)+"."; }
-/* true share of a part read: the best of (English translations tapped/shown in any mode, sentences reached), 100 if flagged done. Read-only on lasa_v1. */
-function partPct(r){ const n = r.sents.length, p = S.rp[r.id] || {max:-1, done:0}; if(p.done) return 100; if(!n) return 0;
-  const v = S.view[r.id], sh = v && v.shown ? Math.max(0, ...Object.values(v.shown).map(a => Array.isArray(a) ? Math.min(100, Math.round(100*a.length/n)) : 0)) : 0;
-  return Math.max(sh, Math.min(100, Math.round(100*((p.max||0)+1)/n)) * (p.max>=0 ? 1 : 0)); }
+/* share of a part read = share of its English translation lines tapped/shown (best of any level). Only this counts:
+   opening, scrolling, reaching the end, audio or the old "done" flag do not. Read = 100%. lasa_v1 is only read. */
+function partPct(r){ const n = r.sents.length; if(!n) return 0;
+  const v = S.view[r.id]; if(!v || !v.shown) return 0;
+  return Math.max(0, ...Object.values(v.shown).map(a => Array.isArray(a) ? Math.min(100, Math.floor(100*new Set(a.filter(i=>i>=0&&i<n)).size/n)) : 0)); }
 function isRead(r){ return partPct(r) >= 100; }
-const isStarted = r => !isRead(r) && (partPct(r) > 0 || (S.rp[r.id] && S.rp[r.id].max >= 0));
+const isStarted = r => !isRead(r) && partPct(r) > 0;
 /* when a part was last touched, from everything lasa_v1 already holds (view time, bookmark, sessions, done date) */
 function touched(r){ let t = 0; const v = S.view[r.id]; if(v && v.t) t = Math.max(t, +v.t||0);
   if(S.bm && S.bm.id===r.id && S.bm.t) t = Math.max(t, +S.bm.t||0);
@@ -516,7 +519,7 @@ function renderReader(st, opts){
   } else if(sv_ && sv_.a){ restoreAnchor(sv_.a); requestAnimationFrame(() => restoreAnchor(sv_.a)); setTimeout(() => restoreAnchor(sv_.a), 250); } else if(bmHere > 0){ scrollToSent(bmHere, false); toast("Back where you stopped · sentence "+(bmHere+1)); } else window.scrollTo(0,0);
 }
 function scrollToSent(i, smooth){ const el=$(`.sent[data-i="${i}"]`); if(el){ const y=el.getBoundingClientRect().top+scrollY-120; window.scrollTo({top:Math.max(0,y), behavior:smooth?"smooth":"auto"}); } }
-function sentHTML(s,i){ const tk=t=>t.w ? `<span class="w${inDeck(t.w)||(t.mp&&t.pk&&!isRemoved(t.pk))?" m":""}${isSaved(t.w)?" s":""}" data-i="${i}" data-k="${k(t)}">${esc(t.t)}</span>` : esc(t.t); const k=t=>s.toks.indexOf(t);
+function sentHTML(s,i){ const tk=t=>t.w ? `<span class="w${inDeck(t.w)||(t.mp&&t.pk&&!isRemoved(t.pk))?" m":""}" data-i="${i}" data-k="${k(t)}">${esc(t.t)}</span>` : esc(t.t); const k=t=>s.toks.indexOf(t);
   let last=0; s.toks.forEach((t,j)=>{ if(t.w) last=j; });
   return `<span class="sent${s.v==="h"?" hv":""}" data-i="${i}">${s.toks.slice(0,last).map(tk).join("")}<span class="nw">${s.toks.slice(last).map(tk).join("")}</span></span><span class="nw"><button class="trb" data-tr="${i}" aria-label="Translate sentence">EN</button></span>`; }
 function highlight(i){ document.querySelectorAll(".sent.reading").forEach(x=>x.classList.remove("reading")); if(i==null) return; const el=$(`.sent[data-i="${i}"]`); if(el){ el.classList.add("reading"); const r=el.getBoundingClientRect(); if(r.top<70||r.bottom>innerHeight-130) el.scrollIntoView({behavior:"smooth",block:"center"}); } }
@@ -563,10 +566,11 @@ function closeSheet(){ $(".sheet").classList.remove("open"); $(".backdrop").clas
 $(".backdrop").onclick = closeSheet;
 addEventListener("keydown", e => { if(e.key==="Escape") closeSheet(); });
 function saveItem(it, btn, label){
-  if(isSaved(it.sv)){ S.saved = S.saved.filter(x=>keyOf(x)!==keyOf(it)); toast("Removed from your words"); }
-  else { S.removed = S.removed.filter(r=>r!==keyOf(it)); S.saved.unshift(Object.assign({added:today()}, it)); if(sess){ sess.saves++; } toast("Saved. It will appear in your cards"); }
-  deckChanged(); save(); if(btn){ const on=isSaved(it.sv); btn.classList.toggle("saved",on); btn.textContent = on ? "Saved" : (label||"Save"); }
-  if(it.kind==="word") document.querySelectorAll(".w").forEach(el=>{ if(el.textContent.toLowerCase()===keyOf(it)) el.classList.toggle("s", isSaved(it.sv)); });
+  const k = keyOf(it);
+  if(onList(it)){ if(!S.removed.includes(k)) S.removed.push(k); toast("Taken off your list"); }
+  else { S.removed = S.removed.filter(r=>r!==k); if(!isSaved(it.sv) && !masterKeys().has(k)){ S.saved.unshift(Object.assign({added:today()}, it)); if(sess){ sess.saves++; } } toast("Added to your list. It will come up in your cards"); }
+  deckChanged(); save(); if(btn){ const on=onList(it); btn.classList.toggle("saved",on); btn.textContent = on ? "On your list ✓" : (label||"Add to my list"); }
+  if(it.kind==="word") document.querySelectorAll(".w").forEach(el=>{ const w = el.textContent.toLowerCase(); if(w===k || inDeck(w)!==el.classList.contains("m")) el.classList.toggle("m", inDeck(w)); });
 }
 function openWord(i, k, el){
   const s = player.story.sentences[i], t = s.toks[k];
@@ -577,17 +581,17 @@ function openWord(i, k, el){
   const mw = masterW.get(t.w);
   const ssv = s.toks.map((x,j)=> j===k ? `<mark>${esc(x.t)}</mark>` : esc(x.t)).join("");
   const items = {}; let n=0; const reg = it => { items[++n]=it; return n; };
-  const sbtn = (id, label) => `<button class="btn ${isSaved(items[id].sv)?"saved":""}" data-save="${id}" data-label="${label}">${isSaved(items[id].sv)?"Saved":label}</button>`;
+  const sbtn = (id, label) => `<button class="btn ${onList(items[id])?"saved":""}" data-save="${id}" data-label="${label}">${onList(items[id])?"On your list ✓":label}</button>`;
   const wid = reg({sv:t.w, en:t.g, kind:"word", notes:"", a:t.a, ctx:s.sv.replace(/[”“]/g,"")});
   const sid = reg({sv:s.sv.replace(/[”“]/g,""), en:s.en, kind:"sentence", notes:"", a:s.a});
   $(".sheet").innerHTML = `<div class="grab"></div><div class="wrap">
    <div class="wordrow"><span class="big">${esc(t.t)}</span><button class="iconbtn" data-say="${wid}" aria-label="Hear word">${li("vol",20)}</button><button class="iconbtn" id="xs" aria-label="Close">${li("x",20)}</button></div>
    <div class="gloss">${esc(t.g)}</div>
-   ${mw ? `<div class="tag">On your list: ${esc(mw.en)}${cleanNote(mw.notes)?" · "+esc(cleanNote(mw.notes)):""}</div>`:""}
-   <div class="row">${sbtn(wid,"Save word")}</div>
-   ${phs.length?`<div class="sblock"><div class="lbl">Phrase in this sentence</div>${phs.map(p=>{ const id=reg({sv:p.sv.replace(/ … /g," "), en:p.en, kind:"phrase", notes:"", ctx:s.sv.replace(/[”“]/g,"")}); return `<div class="ph"><div><b>${esc(p.sv)}</b><small>${esc(p.en)}${p.m?" · on your list":""}</small></div><button class="iconbtn" data-say="${id}" aria-label="Hear phrase">${li("vol",20)}</button>${sbtn(id,"Save")}</div>`}).join("")}</div>`:""}
+   ${mw && !isRemoved(t.w) && (mw.en||cleanNote(mw.notes)) ? `<div class="tag">Your list: ${esc(mw.en)}${cleanNote(mw.notes)?" · "+esc(cleanNote(mw.notes)):""}</div>`:""}
+   <div class="row">${sbtn(wid,"Add to my list")}</div>
+   ${phs.length?`<div class="sblock"><div class="lbl">Phrase in this sentence</div>${phs.map(p=>{ const id=reg({sv:p.sv.replace(/ … /g," "), en:p.en, kind:"phrase", notes:"", ctx:s.sv.replace(/[”“]/g,"")}); return `<div class="ph"><div><b>${esc(p.sv)}</b><small>${esc(p.en)}${p.m&&!isRemoved(p.sv.replace(/ … /g," ").toLowerCase())?" · on your list":""}</small></div><button class="iconbtn" data-say="${id}" aria-label="Hear phrase">${li("vol",20)}</button>${sbtn(id,"Save")}</div>`}).join("")}</div>`:""}
    <div class="sblock"><div class="lbl">Whole sentence</div><div class="ssv">${ssv}</div><div class="sen">${esc(s.en)}</div>
-   <div class="row"><button class="btn primary" id="psent">${li("play",16)} Play sentence</button><button class="btn" id="pprac">${li("mic",16)} Practise</button>${sbtn(sid,"Save sentence")}</div></div></div>`;
+   <div class="row"><button class="btn primary" id="psent">${li("play",16)} Play sentence</button><button class="btn" id="pprac">${li("mic",16)} Practise</button>${sbtn(sid,"Add sentence to my list")}</div></div></div>`;
   $(".sheet").onclick = e => { const sv=e.target.closest("[data-save]"), sy=e.target.closest("[data-say]");
     if(sv) saveItem(items[sv.dataset.save], sv, sv.dataset.label); if(sy){ const it=items[sy.dataset.say]; pauseStory(); play(it.a, it.sv); } };
   $("#psent").onclick = () => playOne(i); $("#xs").onclick = closeSheet; $("#pprac").onclick = () => openPractice(i);
@@ -634,19 +638,19 @@ function openPractice(i){
 }
 
 /* ---------- vocabulary ---------- */
-let vtab = "saved", vq = "";
+let vq = "";
 function statusOf(x){ const r=S.srs[keyOf(x)]; if(!r) return "new"; if(r.due<=today()&&r.last!==today()) return "due today"; return "next "+fmtDate(r.due); }
 function renderVocab(){
-  const list = vtab==="saved" ? S.saved : masterAll.filter(x=>x.kind===(vtab==="words"?"word":"phrase") && !isRemoved(x.sv));
-  const fl = list.filter(x => !vq || (x.sv+" "+x.en).toLowerCase().includes(vq.toLowerCase()));
-  app.innerHTML = `<header class="top"><div class="wrap"><h1>Vocabulary</h1></div></header><div class="wrap" style="padding-bottom:110px">
-  <div class="section"><span class="seg" id="vt">${[["saved","Saved ("+S.saved.length+")"],["words","My list ("+D.master.words.filter(w=>!isRemoved(w.sv)).length+")"],["phrases","Phrases ("+D.master.phrases.filter(w=>!isRemoved(w.sv)).length+")"]].map(([k,l])=>`<button class="${vtab===k?"on":""}" data-t="${k}">${l}</button>`).join("")}</span>
+  const list = pool(), known = S.removed.length;
+  const fl = list.filter(x => !vq || (x.sv+" "+(x.en||"")).toLowerCase().includes(vq.toLowerCase()));
+  app.innerHTML = `<header class="top"><div class="wrap"><h1>My words</h1></div></header><div class="wrap" style="padding-bottom:110px">
+  <div class="section"><p class="wleft"><b>${list.length}</b> words left to learn${known?` · ${known} known`:""}</p>
+   <p class="note" style="margin:4px 0 10px">Your words from before and the ones you add while reading, all in one list. They come up in your cards; tap “Knew it” and a word leaves the list.</p>
    <input class="search" id="vq" placeholder="Search Swedish or English" value="${esc(vq)}">
-   <div class="list">${fl.length? fl.map((x,j)=>`<div class="item"><div class="t"><b>${esc(x.sv)}</b><small>${esc(x.en)}${cleanNote(x.notes)?" · "+esc(cleanNote(x.notes)):""}</small></div><span class="due">${statusOf(x)}</span><button class="iconbtn" data-vs="${j}" aria-label="Hear">${li("vol",20)}</button>${vtab==="saved"?`<button class="iconbtn" data-del="${j}" aria-label="Remove">${li("x",20)}</button>`:""}</div>`).join("") : `<div class="empty">${vtab==="saved"?"No saved words yet.<br>Tap a word in a story, then tap Save word.":"Nothing matches."}</div>`}</div></div></div>`;
-  $("#vt").onclick = e => { const b=e.target.closest("[data-t]"); if(b){ vtab=b.dataset.t; renderVocab(); } };
+   <div class="list">${fl.length? fl.map((x,j)=>`<div class="item"><div class="t"><b>${esc(x.sv)}</b><small>${esc(x.en||"")}${cleanNote(x.notes)?" · "+esc(cleanNote(x.notes)):""}</small></div><span class="due">${statusOf(x)}</span><button class="iconbtn" data-vs="${j}" aria-label="Hear">${li("vol",20)}</button><button class="iconbtn" data-del="${j}" aria-label="I know it: take off my list">${li("check",20)}</button></div>`).join("") : `<div class="empty">${list.length?"Nothing matches.":"Nothing left to learn. Tap any word while reading and add it to your list."}</div>`}</div></div></div>`;
   $("#vq").oninput = e => { vq = e.target.value; const pos=e.target.selectionStart; renderVocab(); const q=$("#vq"); q.focus(); q.setSelectionRange(pos,pos); };
   app.querySelector(".list").onclick = e => { const s=e.target.closest("[data-vs]"), d=e.target.closest("[data-del]");
-    if(s){ const x=fl[+s.dataset.vs]; play(x.a, x.sv); } if(d){ const x=fl[+d.dataset.del]; S.saved=S.saved.filter(y=>y!==x); deckChanged(); save(); renderVocab(); } };
+    if(s){ const x=fl[+s.dataset.vs]; play(x.a, x.sv); } if(d){ const x=fl[+d.dataset.del], k=keyOf(x); if(!S.removed.includes(k)) S.removed.push(k); deckChanged(); save(); toast("Known. Taken off your list"); renderVocab(); } };
 }
 
 /* ---------- flashcard session ---------- */
@@ -657,7 +661,7 @@ function renderReview(){
     if(pos >= total){ const up=upcoming().find(d=>d.n); app.innerHTML = `<header class="top"><div class="wrap"><button class="iconbtn" data-go="#/progress">‹ Done</button><h1>Today's cards</h1></div></header><div class="wrap"><div class="card empty" style="margin-top:24px"><b style="font-size:20px;color:var(--ink)">Bra jobbat!</b><br>${total?`${right} known · ${wrong} coming back in 3 days`:"Nothing due right now."}<br>${up?`Next cards: ${up.n} ${fmtDate(up.d)}.`:""}<div style="margin-top:16px"><button class="btn primary" data-go="#/">Read a story</button></div></div></div>`; return; }
     const {x, isNew} = q[pos]; const r = S.srs[keyOf(x)]||{box:0};
     app.innerHTML = `<header class="top"><div class="wrap"><button class="iconbtn" data-go="#/progress">‹ Back</button><h1>Today's cards</h1></div></header>
-    <div class="wrap fc-wrap"><div class="fc-top"><span>${pos+1} of ${total}</span><span>${isNew?"New":"Review"} · ${x.src==="saved"?"saved by you":"your list"}</span></div>
+    <div class="wrap fc-wrap"><div class="fc-top"><span>${pos+1} of ${total}</span><span>${isNew?"New":"Review"}</span></div>
     <div class="bar" style="margin:0 0 14px"><i style="width:${Math.round(100*pos/total)}%"></i></div>
     <div class="card flash" id="fl"><span class="kind">${x.kind||"word"}</span><button class="iconbtn say" id="say" aria-label="Hear">${li("vol",20)}</button><div class="sv">${esc(x.sv)}</div><div class="hint" id="hint">Tap to see the English</div><div id="ans" hidden><div class="ans">${esc(x.en)}</div>${cleanNote(x.notes)?`<div class="notes">${esc(cleanNote(x.notes))}</div>`:""}${x.ctx&&x.ctx!==x.sv?`<div class="notes">“${esc(x.ctx)}”</div>`:""}</div></div>
     <div class="rate" id="rate" style="visibility:hidden"><button class="no" data-ok="0">Not yet<small>back in 3 days</small></button><button class="yes" data-ok="1">Knew it<small>removes this card</small></button></div></div>`;
@@ -692,7 +696,7 @@ function wsSources(wk){
   let how = "completed this week";
   if(ids.length<3){ const more = all.filter(r => { const p=S.rp[r.id]; return p && (p.max>=0 || p.done) && !ids.includes(r.id); }).sort((a,b)=>((S.rp[b.id].doneOn||"")+String(S.rp[b.id].max+1000)).localeCompare((S.rp[a.id].doneOn||"")+String(S.rp[a.id].max+1000))).map(r=>r.id); ids = ids.concat(more).slice(0,5); how = "your most recent readings"; }
   if(ids.length<3){ ids = ids.concat(READINGS.slice(0,3).map(r=>r.id).filter(i=>!ids.includes(i))).slice(0,4); how = "the first readings (read more to personalise)"; }
-  const words = S.saved.filter(x=>x.kind!=="sentence").slice(0,60).map(x=>[x.sv,x.en||""]);
+  const words = pool().filter(x=>x.kind!=="sentence").slice(0,60).map(x=>[x.sv,x.en||""]);
   const rec2 = {ids, how, words, made:today()}; S.ws.weeks[wk] = rec2; save(); return rec2;
 }
 function wsBuild(wk){
@@ -893,21 +897,20 @@ function renderProgress(){
   if(pendingNote){ pendingNote.seen = 1; const h=A.hist[A.hist.length-1]; if(h) h.seen=1; save(); }
   const last = A.hist[A.hist.length-1];
   const allR = D.books.flatMap(b=>b.readings), readAll = allR.filter(isRead).length;
-  const {due, fresh} = sessionItems(), up = upcoming(), mx = Math.max(1,...up.map(d=>d.n)), learned = Object.values(S.srs).filter(r=>r.box>=2).length;
+  const {due, fresh} = sessionItems(), up = upcoming(), mx = Math.max(1,...up.map(d=>d.n));
   const on = D.books.filter(b=>b.readings.some(r=>isRead(r)||isStarted(r)));
   app.innerHTML = `<header class="top"><div class="wrap"><h1>Progress</h1></div></header><div class="wrap" style="padding-bottom:110px">
-  <div class="section ovw"><div class="card"><div class="today"><div class="stat"><b>${readAll}<small> of ${allR.length}</small></b><span>parts read</span></div><div class="stat"><b>${S.saved.length}</b><span>saved words</span></div><div class="stat"><b>${LEVELS[L].code}</b><span>your level</span></div></div><div class="jump"><a data-jump="cards">Cards</a><a data-jump="rd">Reading</a><a data-jump="lvl">Level</a><a data-jump="ws">Worksheets</a></div></div></div>
-  <div class="section" id="sec-cards"><h3>Today's cards</h3><div class="card"><div class="today"><div class="stat"><b>${fresh.length}</b><span>new</span></div><div class="stat"><b>${due.length}</b><span>to review</span></div><div class="stat"><b>${learned}</b><span>learned</span></div></div>
+  <div class="section ovw"><div class="card"><div class="today"><div class="stat"><b>${readAll}<small> of ${allR.length}</small></b><span>parts read</span></div><div class="stat"><b>${S.removed.length}</b><span>words known</span></div><div class="stat"><b>${LEVELS[L].code}</b><span>your level</span></div></div><div class="jump"><a data-jump="cards">Cards</a><a data-jump="rd">Reading</a><a data-jump="lvl">Level</a><a data-jump="ws">Worksheets</a></div></div></div>
+  <div class="section" id="sec-cards"><h3>Today's cards</h3><div class="card"><div class="today"><div class="stat"><b>${fresh.length}</b><span>new</span></div><div class="stat"><b>${due.length}</b><span>to review</span></div><div class="stat"><b>${pool().length}</b><span>words left</span></div></div>
    <div style="margin-top:14px">${(due.length+fresh.length)?`<button class="btn primary" data-go="#/review" style="width:100%;justify-content:center">Start today's cards</button>`:`<div class="empty" style="padding:8px">All done for today. New cards arrive tomorrow.</div>`}</div>
    ${up.some(d=>d.n)?`<div class="week" aria-label="Cards due in the next 7 days">${up.map(d=>`<div><i style="height:${Math.max(3,Math.round(46*d.n/mx))}px"></i>${d.n}<br>${new Date(d.d+"T12:00").toLocaleDateString(undefined,{weekday:"short"})}</div>`).join("")}</div>`:""}
    <details class="cset"><summary>Card settings</summary><div class="row" style="align-items:center;justify-content:space-between;margin-top:10px"><span>New cards per day</span><span class="seg" id="npd">${[10,25,40].map(n=>`<button class="${S.settings.newPerDay===n?"on":""}" data-n="${n}">${n}</button>`).join("")}</span></div>
-   <div class="row" style="align-items:center;justify-content:space-between;margin-top:12px"><span>Cards from</span><span class="seg" id="pool">${[["all","Both"],["list","My list"],["saved","Saved"]].map(([k,l])=>`<button class="${S.settings.pool===k?"on":""}" data-p="${k}">${l}</button>`).join("")}</span></div>
    <p class="note" style="margin:12px 0 0">Missed cards come back in 3 days. Known cards come back in 1 week, 2 weeks, then a month.</p></details></div></div>
   <div class="section" id="sec-rd"><h3>Reading</h3><div class="card">${on.length ? on.map(b=>{ const n=b.readings.length, d=b.readings.filter(isRead).length, ip=b.readings.filter(isStarted).length, all=d===n, pc=Math.round(b.readings.reduce((t,r)=>t+partPct(r),0)/n); return `<div class="pcourse${all?" complete":""}"><span class="pct">${all?li("check",14)+" ":""}${esc(b.en||b.title)}</span><span class="pcn">${all?"Read":`${d} of ${n} read${ip?` · ${ip} in progress`:""}`}</span><div class="cbar"><i style="width:${pc}%"></i></div></div>`; }).join("") : `<p class="note" style="margin:0">Nothing started yet. Open any part on the Novels, Golf or Topics tab.</p>`}</div></div>
   <div class="section" id="sec-lvl"><h3>Your level</h3><div class="card"><div class="ladder">${[1,2,3,4].map(k=>`<div class="${k===L?"on":""}"><b>${LEVELS[k].code}</b><span>${LEVELS[k].name}</span></div>`).join("")}</div>
    <p><b>${LEVELS[L].name} · ${LEVELS[L].code}:</b> ${LEVELS[L].desc}.</p>
    <p class="note">${last ? esc(last.why) : "You start at Level 1, the simpler version of each passage."} ${nextCheck()}</p>
-   <details class="cset"><summary>How levels work</summary><p class="note">Once a week Läsa looks at your reading speed and how many words you saved or looked up. Fast reading with few saved words moves you up one level; slow reading or many saved words moves you down one. You can always switch a passage to Simpler or Harder yourself.</p></details></div></div>
+   <details class="cset"><summary>How levels work</summary><p class="note">Once a week Läsa looks at your reading speed and how many words you added to your list or looked up. Fast reading with few added words moves you up one level; slow reading or many saved words moves you down one. You can always switch a passage to Simpler or Harder yourself.</p></details></div></div>
   <div class="section" id="sec-wk"><h3>This week so far</h3><div class="card"><div class="today"><div class="stat"><b>${Math.round(st.wpm)||"–"}</b><span>words / min</span></div><div class="stat"><b>${st.words}</b><span>words read</span></div><div class="stat"><b>${Math.round(st.min)}</b><span>minutes</span></div><div class="stat"><b>${st.saves}</b><span>saved</span></div></div>
 </div></div>
   <div class="section"><h3>Weekly notes</h3>${A.hist.length ? A.hist.slice().reverse().map(noteHTML).join("") : `<div class="card empty">Your first weekly note arrives 7 days after you start reading.</div>`}</div>
@@ -919,7 +922,6 @@ function renderProgress(){
   $("#offl").onclick = saveOffline;
   $("#theme").onclick = e => { const b = e.target.closest("[data-th]"); if(!b) return; setTheme(b.dataset.th); $("#theme").querySelectorAll("button").forEach(x => x.classList.toggle("on", x===b)); };
   $("#npd").onclick = e => { const b=e.target.closest("[data-n]"); if(b){ S.settings.newPerDay=+b.dataset.n; save(); renderProgress(); $("#sec-cards details").open = true; } };
-  $("#pool").onclick = e => { const b=e.target.closest("[data-p]"); if(b){ S.settings.pool=b.dataset.p; save(); renderProgress(); $("#sec-cards details").open = true; } };
   shModelCard();
 }
 async function saveOffline(){
