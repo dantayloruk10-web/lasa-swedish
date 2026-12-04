@@ -1,3 +1,28 @@
+/*NOZOOM-START*/
+(function(){
+  var stop=function(e){ e.preventDefault(); };
+  ["gesturestart","gesturechange","gestureend"].forEach(function(ev){ document.addEventListener(ev, stop, {passive:false}); });
+  var last=0, sx=0, sy=0, st=0, multi=false;
+  document.addEventListener("touchstart", function(e){
+    if(e.touches.length>1){ multi=true; return; }
+    multi=false; sx=e.touches[0].clientX; sy=e.touches[0].clientY; st=Date.now();
+  }, {passive:true});
+  document.addEventListener("touchmove", function(e){ if(e.touches.length>1 && e.cancelable) e.preventDefault(); }, {passive:false});
+  document.addEventListener("touchend", function(e){
+    if(multi || e.touches.length) return;
+    var t=e.changedTouches[0], now=Date.now();
+    var tap = t && Math.abs(t.clientX-sx)<10 && Math.abs(t.clientY-sy)<10 && now-st<300;
+    if(!tap){ last=0; return; }
+    var tg=e.target;
+    if(tg && tg.closest && tg.closest("input,textarea,select")){ last=0; return; }
+    if(last && now-last<300 && e.cancelable){
+      e.preventDefault();               // stops double-tap-to-zoom
+      if(tg && tg.dispatchEvent) tg.dispatchEvent(new MouseEvent("click",{bubbles:true,cancelable:true,view:window}));  // the second tap still counts as a tap
+      last=0;
+    } else last=now;
+  }, {passive:false});
+})();
+/*NOZOOM-END*/
 (function(){
 "use strict";
 const D = window.APP_DATA, AB = window.AUDIO_BASE || "audio/";
@@ -148,7 +173,7 @@ function play(file, text, onend){
   const p = audio.play(); if(p && p.catch) p.catch(err => { if(my===token && err && err.name!=="AbortError") speakTTS(text, onend, my); });
 }
 const IC = {"prev": '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>', "next": '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>', "play": '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>', "pause": '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>', "mic":'<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg>'};
-const LI = {"book":'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',"cards":'<rect x="3" y="7" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>',"chart":'<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',"flag":'<path d="M5 22V3"/><path d="M5 4h11l-2 4 2 4H5"/>',"cap":'<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',"vol":'<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>',"x":'<path d="M18 6 6 18M6 6l12 12"/>',"lock":'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',"check":'<path d="M20 6 9 17l-5-5"/>',"bmk":'<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',"print":'<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',"down":'<path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/>',"tax":'<path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',"law":'<path d="M12 3v18M7 21h10M5 7h14"/><path d="m5 7-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>',"biz":'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',"calc":'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 18h8"/>',"tree":'<path d="M12 2 5 12h4l-3 5h12l-3-5h4z"/><path d="M12 17v5"/>',"eng":'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',"compass":'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',"doc":'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>',"wave":'<path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4M22 12h-2"/>',"play":'<path d="M7 4v16l13-8z"/>',"mic":'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4"/>'};
+const LI = {"brain":'<path d="M9.5 3A3.5 3.5 0 0 0 6 6.5 3.5 3.5 0 0 0 3.5 12 3.5 3.5 0 0 0 6 17.5 3.5 3.5 0 0 0 9.5 21c1.4 0 2.5-1.1 2.5-2.5v-13A2.5 2.5 0 0 0 9.5 3z"/><path d="M14.5 3A3.5 3.5 0 0 1 18 6.5a3.5 3.5 0 0 1 2.5 5.5 3.5 3.5 0 0 1-2.5 5.5 3.5 3.5 0 0 1-3.5 3.5c-1.4 0-2.5-1.1-2.5-2.5"/>',"grid":'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',"hash":'<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',"eye":'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',"shapes":'<circle cx="7" cy="7" r="4"/><rect x="13" y="13" width="8" height="8" rx="1"/><path d="M17 3l4 7h-8z"/><path d="M3 21l4-7 4 7z"/>',"type":'<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',"repeat":'<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',"cal":'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/>',"book":'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',"cards":'<rect x="3" y="7" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>',"chart":'<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',"flag":'<path d="M5 22V3"/><path d="M5 4h11l-2 4 2 4H5"/>',"cap":'<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',"vol":'<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>',"x":'<path d="M18 6 6 18M6 6l12 12"/>',"lock":'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',"check":'<path d="M20 6 9 17l-5-5"/>',"bmk":'<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',"print":'<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',"down":'<path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/>',"tax":'<path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',"law":'<path d="M12 3v18M7 21h10M5 7h14"/><path d="m5 7-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>',"biz":'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',"calc":'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 18h8"/>',"tree":'<path d="M12 2 5 12h4l-3 5h12l-3-5h4z"/><path d="M12 17v5"/>',"eng":'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',"compass":'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',"doc":'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>',"wave":'<path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4M22 12h-2"/>',"play":'<path d="M7 4v16l13-8z"/>',"mic":'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4"/>'};
 const li = (n, sz=18) => `<svg class="li" width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LI[n]||LI.doc}</svg>`;
 const bookIcon = b => li(b.tab==="novels"?"book":b.tab==="golf"?"flag":b.kind!=="orig"?"doc":({Tax:"tax",Law:"law",Business:"biz",Investing:"chart",Finance:"calc",Forestry:"tree",Engineering:"eng",Career:"compass"})[b.cat]||"doc", 22);
 const RATES = [1, .85, .7, .55];
@@ -249,17 +274,19 @@ function weeklyCheck(){
 const app = $("#app");
 let pendingNote = null;
 function route(){
-  stopAll(); player.playing = false; closeSheet(); endSession(); if(io){ io.disconnect(); io=null; }
+  brainStop(); document.body.classList.remove("brain-en"); stopAll(); player.playing = false; closeSheet(); endSession(); if(io){ io.disconnect(); io=null; }
   const h = location.hash.slice(1) || "/";
   const m = h.match(/^\/story\/(\w+)/), mr = h.match(/^\/read\/([\w-]+)/);
   const tab = h.startsWith("/vocab") ? "#/vocab" : h.startsWith("/progress") ? "#/progress" : "#/";
   document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("on", b.dataset.go===tab));
-  $("nav.tabs").style.display = (m || mr || h.startsWith("/review")) ? "none" : "";
+  $("nav.tabs").style.display = (m || mr || h.startsWith("/review") || h.startsWith("/brain/")) ? "none" : "";
   persistView();
   const note = weeklyCheck(); if(note) pendingNote = note;
+  { const pb=$('nav.tabs [data-go="#/progress"]'); if(pb) pb.classList.toggle("dot", !!(pendingNote && !pendingNote.seen)); }
   if(mr && RMAP[mr[1]]) return renderReader(makeView(RMAP[mr[1]], (S.view[mr[1]]&&S.view[mr[1]].mode)||S.mode));
   if(m) return renderReader(D.stories.find(s=>s.id===m[1]) || D.stories[0]);
   if(h.startsWith("/ws")){ const mw=h.match(/^\/ws\/(\d{4}-\d\d-\d\d)/); return renderWorksheets(mw?mw[1]:null); }
+  if(h.startsWith("/brain/")) return renderBrain(h.split("/")[2]);
   if(h.startsWith("/vocab")) return renderVocab();
   if(h.startsWith("/review")) return renderReview();
   if(h.startsWith("/progress")) return renderProgress();
@@ -278,13 +305,12 @@ function rowHTML(r){
 function renderLibrary(){
   const {due, fresh} = sessionItems(), L = lvl();
   const tr = todaysReading(), bm = S.bm && (S.bm.kind==="reading" ? RMAP[S.bm.id] : D.stories.find(s=>s.id===S.bm.id));
-  let todayCard = "";
-  if(tr){ const p=rp(tr.id), w=readingWords(tr,L), started=p.max>=0;
-    todayCard = `<button class="card today-card" data-go="#/read/${tr.id}"><div class="lbl">Today's reading · Day ${tr.day} of ${READINGS.length}</div><h2>${esc(tr.title)}</h2><p class="en">${esc(tr.book.title)} · ${esc(tr.book.author)}</p>
-    <div class="meta"><span class="chip">≈ ${estMin(w)} min</span><span class="chip">${w} words</span>${levelChip()}</div><div class="bar"><i style="width:${shownPct(tr.id, tr.sents.length, (S.view[tr.id]&&S.view[tr.id].mode)||S.mode)}%"></i></div><div class="go">${started?"Continue where you stopped ›":"Start reading ›"}</div></button>`; }
-  else todayCard = `<div class="card today-card"><div class="lbl">Today's reading</div><h2>All ${READINGS.length} daily readings done</h2><p class="en">Read them again at a harder level, or try a golf reading.</p></div>`;
-  const bmCard = (bm && (!tr || S.bm.id!==tr.id)) ? `<button class="card slim" data-go="${S.bm.kind==="reading"?"#/read/":"#/story/"}${S.bm.id}"><span>${li("bmk",20)}</span><span class="grow"><b>Bookmark</b><br><span class="note">${esc(bm.title)} · sentence ${S.bm.i+1}</span></span><span class="chip">Open</span></button>` : "";
-  const noteCard = pendingNote && !pendingNote.seen ? `<button class="card slim note-card" data-go="#/progress"><span>${li("chart",20)}</span><span class="grow"><b>Your weekly note is ready</b><br><span class="note">${pendingNote.L1>pendingNote.L0?"Level up to "+LEVELS[pendingNote.L1].name:pendingNote.L1<pendingNote.L0?"Easier this week: "+LEVELS[pendingNote.L1].name:"You stay at "+LEVELS[pendingNote.L1].name}</span></span><span class="chip">Read</span></button>` : "";
+  /* one resume card: last bookmark if there is one, else today's reading (progress, notes and worksheets live on the Progress tab) */
+  let resumeCard = "";
+  if(bm){ const isR=S.bm.kind==="reading", n=isR?bm.sents.length:bm.sentences.length, i=Math.min(S.bm.i||0, n-1), src=isR?(bm.book.title+(bm.day?" · Day "+bm.day:" · Part "+bm.n)):"Short story";
+    resumeCard = `<button class="card today-card resume" data-go="${isR?"#/read/":"#/story/"}${S.bm.id}"><div class="lbl">${li("bmk",14)} Continue where you left off</div><h2>${esc(bm.title)}</h2><p class="en">${esc(src)} · sentence ${i+1} of ${n}</p><div class="go">Continue ›</div></button>`; }
+  else if(tr){ const w=readingWords(tr,L);
+    resumeCard = `<button class="card today-card resume" data-go="#/read/${tr.id}"><div class="lbl">Today's reading · Day ${tr.day} of ${READINGS.length}</div><h2>${esc(tr.title)}</h2><p class="en">${esc(tr.book.title)} · ≈ ${estMin(w)} min</p><div class="go">Start reading ›</div></button>`; }
   const VIS = 4;
   const dripped = b => b.tab==="topics" || (b.tab==="golf" && !b.golf);
   const courseHTML = (b, srcTxt, drip) => { const n=b.readings.length, doneN=b.readings.filter(r=>rp(r.id).done).length, vis = drip ? Math.min(n, VIS+doneN) : n, shown=b.readings.slice(0,vis);
@@ -306,21 +332,20 @@ function renderLibrary(){
   const TCATS = [["Tax","Skatt · Tax"],["Law","Juridik · Law"],["Business","Företagande · Business"],["Investing","Investering · Investing"],["Finance","Ekonomi & bokföring · Finance & accounting"],["Forestry","Skogsbruk · Forestry"],["Engineering","Teknik · Engineering"],["Career","Karriär · Career"]];
   const topicHTML = TCATS.map(([c,label],ci) => { const bs = D.books.filter(b=>b.tab==="topics" && b.cat===c); const parts=bs.reduce((t,b)=>t+b.readings.length,0), act=bs.some(b=>b.readings.some(r=>rp(r.id).max>=0||rp(r.id).done));
     return `<details class="cat"${act||ci===0?" open":""}><summary><span class="cl">${label}</span><span class="cc">${bs.length} course${bs.length===1?"":"s"} · ${parts} parts${act?" · in progress":""}</span></summary>` + (bs.length ? `<div class="books">${bs.map(b => bookHTML(b, b.kind==="orig" ? `Original plain-language explainer written for Läsa. ${esc(b.note||"")} <a href="${esc(b.url)}" target="_blank" rel="noopener">Authority site</a>` : pdSrc(b))).join("")}</div>` : `<p class="soon">More readings coming soon.</p>`) + `</details>`; }).join("");
-  const tab = ["novels","golf","topics"].includes(S.tab) ? S.tab : "novels";
-  const tabs = [["novels","book","Novels","Novels"],["golf","flag","Golf & my stories","Golf"],["topics","cap","Learn topics","Topics"]];
+  const tab = ["novels","golf","topics","brain"].includes(S.tab) ? S.tab : "novels";
+  const tabs = [["novels","book","Novels","Novels"],["golf","flag","Golf & my stories","Golf"],["topics","cap","Learn topics","Topics"],["brain","brain","Hjärngympa","Hjärna"]];
   const tabBar = `<nav class="libtabs" role="tablist">${tabs.map(([k,i,l,sh])=>`<button role="tab" aria-selected="${tab===k}" aria-label="${l}" class="${tab===k?"on":""}" data-tab="${k}"><span>${li(i,17)}</span><em class="tl">${l}</em><em class="ts">${sh}</em></button>`).join("")}</nav>`;
   const storiesHTML = `<h3 class="sec">Short stories · about 2 minutes</h3>
   <div class="grid">${D.stories.map(s=>{ const n=s.sentences.length, p=Math.min(n, (S.progress[s.id]||0)); const mk=new Set(); s.sentences.forEach(x=>x.toks.forEach(t=>t.m&&mk.add(t.w)));
     return `<button class="card story-card" data-go="#/story/${s.id}"><div class="emoji">${li("doc",22)}</div><h2>${esc(s.title)}</h2><p class="en">${esc(s.en)}</p>
     <div class="meta"><span class="chip">${s.level}</span><span class="chip">${esc(s.topic)}</span><span class="chip">${s.words} words</span><span class="chip">${mk.size} from your list</span></div>
     <div class="bar"><i style="width:${shownPct(s.id, n, 'auto')}%"></i></div></button>`}).join("")}</div>`;
-  const tabBody = tab==="novels" ? `<h3 class="sec">Novels · ${READINGS.length} daily readings</h3><div class="books">${novelBooks}</div><p class="soon">More public-domain novels will appear here after you finish these.</p>`
+  const tabBody = tab==="brain" ? brainHome() : tab==="novels" ? `<h3 class="sec">Novels · ${READINGS.length} daily readings</h3><div class="books">${novelBooks}</div><p class="soon">More public-domain novels will appear here after you finish these.</p>`
     : tab==="golf" ? `<h3 class="sec">Golf & coaching · short readings for the PGA course</h3><section class="book golfbox"><details class="parts" open><summary>Coaching readings<span>${GOLF.length} short readings · ${GOLF.filter(r=>rp(r.id).done).length} done</span></summary>${GOLF.map(rowHTML).join("")}</details></section><h3 class="sec">Golf books · classics retold in Swedish</h3><div class="books">${golfBooks}</div>${storiesHTML}`
     : `<p class="sub topicsub">Technical Swedish for tax, law, business, investing, finance and forestry. Each reading starts with a key-terms box.</p>${topicHTML}`;
   app.innerHTML = `<header class="top"><div class="wrap"><h1>Läsa · Swedish reader</h1><button class="iconbtn" data-go="#/progress" aria-label="Your level">${levelChip()}</button></div></header>
   <div class="wrap lib"><div class="brand">God morgon, Dan</div><p class="sub">About 10 minutes of Swedish a day. Tap any word for its meaning; play any sentence aloud.</p>
-  <div class="homegrid">${noteCard}${todayCard}<div class="side">${bmCard}
-  ${(due.length+fresh.length) ? `<button class="card slim" data-go="#/review"><span>${li("cards",20)}</span><span class="grow"><b>Today's cards</b><br><span class="note">${fresh.length} new · ${due.length} to review</span></span><span class="chip">Start</span></button>`:""}<button class="card slim" data-go="#/progress"><span>${li("chart",20)}</span><span class="grow"><b>Progress & worksheets</b><br><span class="note">${READINGS.filter(r=>rp(r.id).done).length} of ${READINGS.length} novel readings done · ${S.saved.length} saved words</span></span><span class="chip">Open</span></button></div></div>
+  <div class="homegrid${(due.length+fresh.length)?"":" one"}">${resumeCard}${(due.length+fresh.length)?`<div class="side"><button class="card slim" data-go="#/review"><span>${li("cards",20)}</span><span class="grow"><b>Today's cards</b><br><span class="note">${fresh.length} new · ${due.length} to review</span></span><span class="chip">Start</span></button></div>`:""}</div>
   ${tabBar}<div id="tabbody">${tabBody}</div></div>`;
   const hr = new Date().getHours(); $(".brand").textContent = hr<10?"God morgon, Dan":hr<18?"Hej, Dan":"God kväll, Dan";
 }
@@ -816,7 +841,9 @@ function renderProgress(){
   const doneN = READINGS.filter(r=>rp(r.id).done).length;
   const allR = D.books.flatMap(b=>b.readings), doneAll = allR.filter(r=>rp(r.id).done).length, coursesOn = D.books.filter(b=>b.readings.some(r=>rp(r.id).max>=0||rp(r.id).done)).length;
   app.innerHTML = `<header class="top"><div class="wrap"><h1>Progress</h1></div></header><div class="wrap" style="padding-bottom:110px">
-  <div class="section ovw"><h3>Overview</h3><div class="card"><div class="today"><div class="stat"><b>${doneAll}</b><span>readings done</span></div><div class="stat"><b>${coursesOn}</b><span>books & courses started</span></div><div class="stat"><b>${S.saved.length}</b><span>saved words</span></div><div class="stat"><b>${LEVELS[L].code}</b><span>your level</span></div></div><div class="jump"><a data-jump="lvl">Level</a><a data-jump="wk">This week</a><a data-jump="sh">Shadowing</a><a data-jump="ws">Worksheets</a><a data-jump="off">Offline</a></div></div></div>
+  <div class="section ovw"><h3>Overview</h3><div class="card"><div class="today"><div class="stat"><b>${doneAll}</b><span>readings done</span></div><div class="stat"><b>${coursesOn}</b><span>books & courses started</span></div><div class="stat"><b>${S.saved.length}</b><span>saved words</span></div><div class="stat"><b>${LEVELS[L].code}</b><span>your level</span></div></div><div class="jump"><a data-jump="rd">Reading</a><a data-jump="lvl">Level</a><a data-jump="wk">This week</a><a data-jump="sh">Shadowing</a><a data-jump="ws">Worksheets</a><a data-jump="off">Offline</a></div></div></div>
+  ${(()=>{ const bmR = S.bm && (S.bm.kind==="reading" ? RMAP[S.bm.id] : D.stories.find(x=>x.id===S.bm.id)); const on = D.books.filter(b=>b.readings.some(r=>rp(r.id).max>=0||rp(r.id).done)); if(!bmR && !on.length) return "";
+    return `<div class="section" id="sec-rd"><h3>Reading</h3><div class="card">${bmR?`<button class="cnext" data-go="${S.bm.kind==="reading"?"#/read/":"#/story/"}${S.bm.id}"><span class="nl"><small>Bookmark · sentence ${(S.bm.i||0)+1}</small><b>${esc(bmR.title)}</b></span><span class="cbtn">Continue ›</span></button>`:""}${on.map(b=>{ const n=b.readings.length, d=b.readings.filter(r=>rp(r.id).done).length; return `<div class="pcourse"><span class="pct">${esc(b.title)}</span><span class="pcn">${d}/${n}</span><div class="cbar"><i style="width:${Math.round(100*d/n)}%"></i></div></div>`; }).join("")}</div></div>`; })()}
   <div class="section" id="sec-lvl"><h3>Your level</h3><div class="card"><div class="ladder">${[1,2,3,4].map(k=>`<div class="${k===L?"on":""}"><b>${LEVELS[k].code}</b><span>${LEVELS[k].name}</span></div>`).join("")}</div>
    <p><b>${LEVELS[L].name} · ${LEVELS[L].code}:</b> ${LEVELS[L].desc}.</p>
    <p class="note">${last ? esc(last.why) : "You start at Level 1, the simpler version of each passage."} ${nextCheck()}</p>
@@ -826,14 +853,10 @@ function renderProgress(){
   <div class="section"><h3>Weekly notes</h3>${A.hist.length ? A.hist.slice().reverse().map(noteHTML).join("") : `<div class="card empty">Your first weekly note arrives 7 days after you start reading.</div>`}</div>
   <div class="section" id="sec-sh"><h3>Shadowing</h3><div class="card">${shTrendHTML()}<div id="shmodel" style="margin-top:10px"></div></div></div>
   <div class="section" id="sec-ws"><h3>Worksheets</h3><div class="card"><p class="note" style="margin-top:0">A new set of 5 printable writing worksheets every week, made from what you have read and saved.</p><button class="btn" data-go="#/ws">${li("print",16)} This week's worksheets</button></div></div>
-  <div class="section"><h3>Cards you removed</h3><div class="card"><p class="note" style="margin-top:0">When you tap "Knew it" the card is removed for good and the word is no longer highlighted. The words still appear in the readings. ${S.removed.length} removed.</p>
-   ${S.removed.length?`<div class="chips">${S.removed.slice(-40).map(w=>`<button class="chip" data-restore="${esc(w)}">Restore ${esc(w)}</button>`).join("")}</div><button class="btn" id="restall">Restore all ${S.removed.length} cards</button>`:""}</div></div>
   <div class="section" id="sec-off"><h3>Offline</h3><div class="card"><p class="note" style="margin-top:0">When Läsa is opened from a web address (for example on your home screen), the app and every clip you play are kept for offline use. You can also save all audio now.</p>
    <button class="btn" id="offl">${li("down",16)} Save all audio for offline</button><p class="note" id="offm"></p></div></div></div>`;
   $("#offl").onclick = saveOffline;
   shModelCard();
-  document.querySelectorAll("[data-restore]").forEach(b => b.onclick = () => { S.removed = S.removed.filter(r => r!==b.dataset.restore); deckChanged(); save(); renderProgress(); });
-  const ra = $("#restall"); if(ra) ra.onclick = () => { S.removed = []; deckChanged(); save(); renderProgress(); toast("All cards restored"); };
 }
 async function saveOffline(){
   const m = $("#offm");
@@ -851,6 +874,209 @@ async function saveOffline(){
   }
   m.textContent = `Saved ${list.length-miss} audio clips for offline use.${miss?" "+miss+" clips weren't available.":""}`; $("#offl").disabled = false;
 }
+
+/*BRAIN-START*/
+/* ===================== Hjärngympa (brain training) =====================
+   Own storage key lasa_brain_v1 (lasa_v1 is only read, never changed here). */
+const BKEY = "lasa_brain_v1";
+let B = {}; try { B = JSON.parse(localStorage.getItem(BKEY)||"{}") || {}; } catch(e) { B = {}; }
+B = Object.assign({v:1, drills:{}, days:[], en:false}, B);
+if(!B.drills || typeof B.drills!=="object") B.drills = {};
+if(!Array.isArray(B.days)) B.days = [];
+const bsave = () => { try { localStorage.setItem(BKEY, JSON.stringify(B)); } catch(e) {} };
+const bd = id => (B.drills[id] = Object.assign({level:1, best:{}, plays:0, last:null, hist:[]}, B.drills[id]||{}));
+const T = (sv, en) => `<span class="tt"><span class="tsv">${sv}</span><span class="ten" lang="en">${en}</span></span>`;
+let bTimers = [];
+const bT = (f, ms) => { const t = setTimeout(f, ms); bTimers.push(t); return t; };
+function brainStop(){ bTimers.forEach(clearTimeout); bTimers = []; }
+const shuffle = a => { a = a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+const shortEn = g => String(g||"").split(/\s\/\s|;|,|\(/)[0].trim();
+function bStreak(){ const set = new Set(B.days); let d = today(), n = 0; if(!set.has(d)) d = addDays(d,-1); while(set.has(d)){ n++; d = addDays(d,-1); } return n; }
+function bBestStreak(){ const ds = [...new Set(B.days)].sort(); let best = 0, cur = 0, prev = null; ds.forEach(d => { cur = (prev && addDays(prev,1)===d) ? cur+1 : 1; best = Math.max(best,cur); prev = d; }); return best; }
+
+let _bpool = null;
+function brainPool(){
+  if(_bpool) return _bpool;
+  const m = new Map();
+  const add = (sv, en, a, src) => { const w = String(sv||"").toLowerCase().trim(); if(!/^[a-zåäöé]{2,14}$/.test(w) || m.has(w) || isRemoved(w)) return;
+    const lx = D.lex[w] || []; const g = shortEn(en || lx[0]); if(!g || /no gloss/i.test(g) || g.length > 26) return; m.set(w, {sv:w, en:g, a:a || lx[1] || "", src}); };
+  S.saved.forEach(x => { if(x.kind !== "sentence") add(x.sv, x.en, null, "saved"); });
+  masterAll.forEach(x => { if(x.kind === "word") add(x.sv, x.en, x.a, "list"); });
+  if(m.size < 80){ Object.values(RMAP).filter(r => S.rp[r.id] && S.rp[r.id].max >= 0).forEach(r => r.sents.forEach(s => String((s[0]||s.s||{}).sv||"").split(/[^a-zåäöéA-ZÅÄÖÉ]+/).forEach(w => { const k = w.toLowerCase(); if(k.length >= 4 && D.lex[k] && D.lex[k][1]) add(k, null, null, "read"); }))); }
+  _bpool = [...m.values()];
+  return _bpool;
+}
+const NUMS = ["noll","ett","två","tre","fyra","fem","sex","sju","åtta","nio"];
+const BCATS = [
+  ["färger","colours","röd blå grön gul svart vit grå brun rosa"],
+  ["veckodagar","days of the week","måndag tisdag onsdag torsdag fredag lördag söndag"],
+  ["månader","months","januari februari mars april maj juni juli augusti september oktober november december"],
+  ["familj","family","mamma pappa bror syster mormor farfar dotter son kusin"],
+  ["mat och dryck","food and drink","bröd ost mjölk kaffe smör ägg fisk kött soppa te socker potatis"],
+  ["kroppen","the body","huvud hand fot arm öga näsa mun hjärta rygg"],
+  ["djur","animals","hund katt häst ko fågel älg räv björn varg"],
+  ["hemma","at home","kök rum dörr fönster bord stol säng golv tak"],
+  ["golf","golf","boll klubba green bunker tee putt sving"],
+  ["väder","weather","regn snö sol vind moln storm"],
+  ["pengar och skatt","money and tax","skatt lön pris kostnad avgift moms bank konto"],
+  ["naturen","nature","skog sjö berg träd hav"]
+].map(([sv,en,ws]) => ({sv, en, words: ws.split(" ").filter(w => D.lex[w])}));
+const bword = w => { const lx = D.lex[w] || []; return {sv:w, en:shortEn(lx[0]), a:lx[1]||""}; };
+const say = (x) => { if(x) play(x.a || null, x.sv); };
+
+/* ---------- drills ---------- */
+const DRILLS = [
+ {id:"par", icon:"grid", sv:"Minnespar", en:"Memory pairs", dsv:"Vänd två kort. Hitta svenska ordet och dess betydelse.", den:"Turn two cards. Find the Swedish word and its meaning.",
+  run(c){ const np = [6,8,10][c.lv-1], ws = shuffle(brainPool()).slice(0,np);
+    const cards = shuffle(ws.flatMap((w,i) => [{k:i, t:w.sv, sv:1, w}, {k:i, t:w.en, sv:0, w}]));
+    c.stage.innerHTML = `<p class="bq">${T("Hitta paren.","Find the pairs.")}</p><div class="pgrid n${np}">${cards.map((x,i)=>`<button class="pcard" data-i="${i}" aria-label="Kort ${i+1}"><span>${esc(x.t)}</span></button>`).join("")}</div>`;
+    let open = [], moves = 0, found = 0, lock = false;
+    c.stage.querySelectorAll(".pcard").forEach(b => b.onclick = () => { const i = +b.dataset.i, x = cards[i]; if(lock || b.classList.contains("up") || b.classList.contains("ok")) return;
+      b.classList.add("up"); if(x.sv) say(x.w); open.push([b,x]);
+      if(open.length === 2){ moves++; const [[b1,x1],[b2,x2]] = open; open = [];
+        if(x1.k === x2.k){ found++; b1.classList.add("ok"); b2.classList.add("ok"); c.fb(`Rätt! ${esc(x1.w.sv)} = ${esc(x1.w.en)}`, `Right! ${esc(x1.w.sv)} means ${esc(x1.w.en)}`, 1); c.add(10*c.lv); c.prog(found, np);
+          if(found === np) bT(() => c.end({correct:np, total:moves, acc:Math.min(1, np*1.6/moves)}), 700); }
+        else { lock = true; c.fb("Inte ett par. Försök igen.", "Not a pair. Try again.", 0); bT(() => { b1.classList.remove("up"); b2.classList.remove("up"); lock = false; }, 900); } } });
+    c.prog(0, np); }},
+ {id:"siffror", icon:"hash", sv:"Sifferminne", en:"Number memory", dsv:"Lyssna på talen på svenska och tryck dem i samma ordning.", den:"Listen to the numbers in Swedish and tap them in the same order.",
+  run(c){ let len = [3,4,5][c.lv-1], trial = 0, pass = 0, strikes = 0; const maxT = 8, pace = [1200,1000,850][c.lv-1];
+    const next = () => { if(strikes >= 2 || trial >= maxT) return c.end({correct:pass, total:trial, acc:trial?pass/trial:0, extra:`Längsta rad: ${len-1+(strikes<2?1:0)}`});
+      trial++; c.prog(trial-1, maxT); const seq = Array.from({length:len}, () => Math.floor(Math.random()*10)); let k = 0;
+      c.stage.innerHTML = `<p class="bq">${T(`Lyssna: ${len} tal`, `Listen: ${len} numbers`)}</p><div class="bshow" id="bshow">…</div>`;
+      const step = () => { if(k >= seq.length){ $("#bshow").textContent = ""; return bT(ask, 300); } const n = NUMS[seq[k]], x = bword(n); $("#bshow").textContent = c.lv === 3 ? "•" : n; say(x); k++; bT(() => { $("#bshow").textContent = ""; bT(step, 200); }, pace); };
+      bT(step, 600);
+      const ask = () => { const got = [];
+        c.stage.innerHTML = `<p class="bq">${T("Tryck talen i samma ordning.","Tap the numbers in the same order.")}</p><div class="bgot" id="bgot">&nbsp;</div><div class="npad">${NUMS.map((n,i)=>`<button class="nkey" data-n="${i}">${n}${c.lv===1?`<small>${i}</small>`:""}</button>`).join("")}</div><div class="row"><button class="btn" id="bundo">${T("Ångra","Undo")}</button></div>`;
+        const show = () => { $("#bgot").textContent = got.length ? got.map(i=>NUMS[i]).join(" · ") : "\u00a0"; };
+        $("#bundo").onclick = () => { got.pop(); show(); };
+        c.stage.querySelectorAll(".nkey").forEach(b => b.onclick = () => { got.push(+b.dataset.n); say(bword(NUMS[+b.dataset.n])); show();
+          if(got.length === seq.length){ const ok = got.every((v,i) => v === seq[i]);
+            if(ok){ pass++; c.add(len*10); c.fb(`Rätt! ${len} tal i rad.`, `Right! ${len} numbers in a row.`, 1); len++; }
+            else { strikes++; c.fb(`Fel. Det var: ${seq.map(i=>NUMS[i]).join(", ")}.`, `Wrong. It was: ${seq.map(i=>i).join(", ")}.`, 0); }
+            c.stage.querySelectorAll(".nkey").forEach(x => x.disabled = true); bT(next, 1500); } }); };
+    };
+    next(); }},
+ {id:"ordminne", icon:"eye", sv:"Ordminne", en:"Word recall", dsv:"Titta på orden. Sedan väljer du de ord du såg.", den:"Look at the words. Then pick the words you saw.",
+  run(c){ const n = [5,7,9][c.lv-1], secs = [9,11,12][c.lv-1], rounds = 3; let r = 0, hitsT = 0, totT = 0;
+    const round = () => { if(r >= rounds) return c.end({correct:hitsT, total:totT, acc:totT?hitsT/totT:0}); r++; c.prog(r-1, rounds);
+      const all = shuffle(brainPool()), shown = all.slice(0,n), other = all.slice(n, n*2);
+      c.stage.innerHTML = `<p class="bq">${T(`Kom ihåg orden. ${secs} sekunder.`, `Remember the words. ${secs} seconds.`)}</p><div class="cbar tbar"><i id="btime" style="width:100%"></i></div><div class="wlist">${shown.map(w=>`<div class="wchip"><b>${esc(w.sv)}</b>${c.lv===1?`<small>${esc(w.en)}</small>`:""}</div>`).join("")}</div>`;
+      requestAnimationFrame(() => { const t = $("#btime"); if(t){ t.style.transition = `width ${secs}s linear`; t.style.width = "0%"; } });
+      bT(() => { const opts = shuffle(shown.concat(other)), pick = new Set();
+        c.stage.innerHTML = `<p class="bq">${T("Vilka ord såg du? Tryck på dem och sedan Klar.","Which words did you see? Tap them, then Done.")}</p><div class="opts">${opts.map((w,i)=>`<button class="opt" data-i="${i}">${esc(w.sv)}</button>`).join("")}</div><div class="row"><button class="btn primary" id="bdone">${T("Klar","Done")}</button></div>`;
+        c.stage.querySelectorAll(".opt").forEach(b => b.onclick = () => { const i = +b.dataset.i; pick.has(i) ? pick.delete(i) : pick.add(i); b.classList.toggle("sel"); });
+        $("#bdone").onclick = () => { let hit = 0, miss = 0; c.stage.querySelectorAll(".opt").forEach(b => { const w = opts[+b.dataset.i], was = shown.includes(w), p = pick.has(+b.dataset.i); b.disabled = true; if(was && p){ hit++; b.classList.add("ok"); } else if(was){ b.classList.add("miss"); } else if(p){ miss++; b.classList.add("bad"); } });
+          const sc = Math.max(0, hit - miss); hitsT += sc; totT += n; c.add(sc*10*c.lv);
+          c.fb(`Du hittade ${hit} av ${n}${miss?`, ${miss} fel`:""}.`, `You found ${hit} of ${n}${miss?`, ${miss} wrong`:""}.`, hit >= n-1 && !miss);
+          bT(round, 2200); }; }, secs*1000); };
+    round(); }},
+ {id:"udda", icon:"shapes", sv:"Udda ordet", en:"Odd one out", dsv:"Ett ord hör inte till gruppen. Hitta det snabbt.", den:"One word does not belong to the group. Find it fast.",
+  run(c){ const k = [4,5,6][c.lv-1], secs = [12,9,6][c.lv-1], rounds = 10; let r = 0, ok = 0;
+    const cats = BCATS.filter(x => x.words.length >= k);
+    const round = () => { if(r >= rounds) return c.end({correct:ok, total:rounds, acc:ok/rounds}); r++; c.prog(r-1, rounds);
+      const main = shuffle(cats)[0]; const others = BCATS.filter(x => x !== main); const oddCat = shuffle(others)[0];
+      const group = shuffle(main.words).slice(0, k-1), ow = shuffle(oddCat.words.filter(w => !main.words.includes(w)))[0];
+      const items = shuffle(group.concat([ow])); const t0 = Date.now(); let done = false;
+      c.stage.innerHTML = `<p class="bq">${T("Vilket ord passar inte in?","Which word does not fit?")}</p><div class="cbar tbar"><i id="btime" style="width:100%"></i></div><div class="opts big">${items.map(w=>`<button class="opt" data-w="${esc(w)}">${esc(w)}</button>`).join("")}</div>`;
+      requestAnimationFrame(() => { const t = $("#btime"); if(t){ t.style.transition = `width ${secs}s linear`; t.style.width = "0%"; } });
+      const fin = (w) => { if(done) return; done = true; const right = w === ow;
+        c.stage.querySelectorAll(".opt").forEach(b => { b.disabled = true; if(b.dataset.w === ow) b.classList.add("ok"); else if(b.dataset.w === w) b.classList.add("bad"); });
+        if(right){ ok++; c.add(10*c.lv + Math.max(0, Math.round((secs*1000-(Date.now()-t0))/1000))); }
+        c.fb(`${w==null?"Tiden är slut. ":right?"Rätt! ":"Fel. "}${esc(ow)} hör till ${oddCat.sv}. De andra är ${main.sv}.`, `${w==null?"Time is up. ":right?"Right! ":"Wrong. "}${esc(ow)} belongs to ${oddCat.en}. The others are ${main.en}.`, right);
+        bT(round, 1900); };
+      c.stage.querySelectorAll(".opt").forEach(b => b.onclick = () => { say(bword(b.dataset.w)); fin(b.dataset.w); });
+      bT(() => fin(null), secs*1000); };
+    round(); }},
+ {id:"lyssna", icon:"vol", sv:"Hör och välj", en:"Listen and pick", dsv:"Lyssna på ordet. Välj rätt svar.", den:"Listen to the word. Choose the right answer.",
+  run(c){ const rounds = 12, nopt = [4,4,6][c.lv-1], pool = brainPool().filter(w => w.a); let r = 0, ok = 0;
+    if(pool.length < 8){ c.stage.innerHTML = `<p class="bq">${T("Det finns för få ord med ljud än. Läs lite mer först.","There are too few words with audio yet. Read a bit more first.")}</p>`; return; }
+    const round = () => { if(r >= rounds) return c.end({correct:ok, total:rounds, acc:ok/rounds}); r++; c.prog(r-1, rounds);
+      const ans = shuffle(pool)[0]; const sim = shuffle(pool.filter(w => w !== ans && (c.lv > 1 || Math.abs(w.sv.length - ans.sv.length) <= 2)));
+      const opts = shuffle([ans].concat(sim.slice(0, nopt-1))); const showSv = c.lv === 1;
+      c.stage.innerHTML = `<p class="bq">${T(showSv?"Vilket ord hör du?":"Vad betyder ordet?", showSv?"Which word do you hear?":"What does the word mean?")}</p><div class="row center"><button class="btn primary bplay" id="bpl">${li("vol",18)} ${T("Lyssna igen","Play again")}</button></div><div class="opts">${opts.map((w,i)=>`<button class="opt" data-i="${i}">${esc(showSv?w.sv:w.en)}</button>`).join("")}</div>`;
+      $("#bpl").onclick = () => say(ans); bT(() => say(ans), 300);
+      c.stage.querySelectorAll(".opt").forEach(b => b.onclick = () => { const w = opts[+b.dataset.i], right = w === ans;
+        c.stage.querySelectorAll(".opt").forEach(x => { x.disabled = true; if(opts[+x.dataset.i] === ans) x.classList.add("ok"); }); if(!right) b.classList.add("bad");
+        if(right){ ok++; c.add(10*c.lv); }
+        c.fb(`${right?"Rätt!":"Fel."} ${esc(ans.sv)} = ${esc(ans.en)}`, `${right?"Right!":"Wrong."} ${esc(ans.sv)} means ${esc(ans.en)}`, right); bT(round, 1700); }); };
+    round(); }},
+ {id:"pussel", icon:"type", sv:"Ordpussel", en:"Word puzzle", dsv:"Hitta bokstaven som saknas, eller lägg bokstäverna i rätt ordning.", den:"Find the missing letter, or put the letters in the right order.",
+  run(c){ const rounds = 8; const [mn, mx] = [[4,7],[4,6],[6,10]][c.lv-1]; const pool = shuffle(brainPool().filter(w => w.sv.length >= mn && w.sv.length <= mx)); let r = 0, ok = 0;
+    const ABC = "abcdefghijklmnoprstuvyåäö";
+    const round = () => { if(r >= rounds || r >= pool.length) return c.end({correct:ok, total:r, acc:r?ok/r:0}); const w = pool[r]; r++; c.prog(r-1, rounds);
+      if(c.lv === 1){ const i = 1 + Math.floor(Math.random()*(w.sv.length-1)), L = w.sv[i];
+        const opts = shuffle([L].concat(shuffle(ABC.split("").filter(x => x !== L)).slice(0,3)));
+        c.stage.innerHTML = `<p class="bq">${T("Vilken bokstav saknas?","Which letter is missing?")}</p><div class="bshow mono">${esc(w.sv.slice(0,i))}<u>_</u>${esc(w.sv.slice(i+1))}</div><p class="bhint">${T("Betyder","Means")}: <b>${esc(w.en)}</b></p><div class="opts letters">${opts.map(x=>`<button class="opt" data-l="${x}">${x}</button>`).join("")}</div>`;
+        c.stage.querySelectorAll(".opt").forEach(b => b.onclick = () => { const right = b.dataset.l === L; c.stage.querySelectorAll(".opt").forEach(x => { x.disabled = true; if(x.dataset.l === L) x.classList.add("ok"); }); if(!right) b.classList.add("bad");
+          if(right){ ok++; c.add(10); } say(w); c.fb(`${right?"Rätt!":"Fel."} Ordet är ${esc(w.sv)}.`, `${right?"Right!":"Wrong."} The word is ${esc(w.sv)}.`, right); bT(round, 1600); });
+      } else { let tiles = shuffle(w.sv.split("").map((ch,i)=>({ch,i}))); if(tiles.map(t=>t.ch).join("") === w.sv) tiles = tiles.reverse(); const got = [];
+        c.stage.innerHTML = `<p class="bq">${T("Lägg bokstäverna i rätt ordning.","Put the letters in the right order.")}</p><p class="bhint">${T("Betyder","Means")}: <b>${esc(w.en)}</b></p><div class="bshow mono" id="bans">&nbsp;</div><div class="opts letters">${tiles.map((t,j)=>`<button class="opt" data-j="${j}">${t.ch}</button>`).join("")}</div><div class="row"><button class="btn" id="bundo">${T("Ångra","Undo")}</button><button class="btn" id="bskip">${T("Visa svaret","Show answer")}</button></div>`;
+        const show = () => { $("#bans").textContent = got.length ? got.map(j=>tiles[j].ch).join("") : "\u00a0"; };
+        const finish = (right) => { c.stage.querySelectorAll("button").forEach(x => x.disabled = true); if(right){ ok++; c.add(10*c.lv + w.sv.length); } $("#bans").textContent = w.sv; say(w);
+          c.fb(`${right?"Rätt!":"Svaret är"} ${esc(w.sv)} = ${esc(w.en)}`, `${right?"Right!":"The answer is"} ${esc(w.sv)} means ${esc(w.en)}`, right); bT(round, 1800); };
+        c.stage.querySelectorAll(".opt").forEach(b => b.onclick = () => { got.push(+b.dataset.j); b.disabled = true; show(); if(got.length === tiles.length) finish(got.map(j=>tiles[j].ch).join("") === w.sv); });
+        $("#bundo").onclick = () => { const j = got.pop(); if(j != null) c.stage.querySelector(`.opt[data-j="${j}"]`).disabled = false; show(); };
+        $("#bskip").onclick = () => finish(false); } };
+    round(); }},
+ {id:"nback", icon:"repeat", sv:"Ord-N-back", en:"Word N-back", dsv:"Ord visas ett i taget. Tryck Samma om ordet är samma som N steg tidigare.", den:"Words appear one at a time. Tap Same if the word is the same as N steps back.",
+  run(c){ const N = c.lv, len = 20 + N, ms = [2600,2400,2300][c.lv-1]; const set = shuffle(brainPool()).slice(0, 6); const seq = [];
+    for(let i=0;i<len;i++){ seq.push(i >= N && Math.random() < .33 ? seq[i-N] : set[Math.floor(Math.random()*set.length)]); }
+    let i = -1, hit = 0, fa = 0, targets = 0, correct = 0, tapped = false;
+    c.stage.innerHTML = `<p class="bq">${T(N===1?"Samma som förra ordet?":`Samma som för ${N} ord sedan?`, N===1?"Same as the previous word?":`Same as ${N} words ago?`)}</p><div class="bshow big" id="bshow">…</div><div class="row center"><button class="btn primary bsame" id="bsame">${T("Samma","Same")}</button></div>`;
+    const isT = j => j >= N && seq[j] === seq[j-N];
+    $("#bsame").onclick = () => { if(i < 0 || tapped) return; tapped = true; const ok = isT(i); ok ? hit++ : fa++; $("#bshow").classList.add(ok ? "good" : "badw"); c.fb(ok?"Rätt!":"Inte samma.", ok?"Right!":"Not the same.", ok); };
+    const step = () => { if(i >= 0){ const t = isT(i); if(t) targets++; if((t && tapped) || (!t && !tapped && i >= N)) correct++; }
+      i++; c.prog(i, len); if(i >= len){ const tot = len - N; c.add(0); return c.end({correct, total:tot, acc:correct/tot, extra:`Träffar ${hit} av ${targets}, falsklarm ${fa}`}); }
+      tapped = false; const el = $("#bshow"); el.className = "bshow big"; el.textContent = seq[i].sv; say(seq[i]); if(correct) c.setScore(correct*5*c.lv); bT(step, ms); };
+    bT(step, 900); }}
+];
+
+function brainHome(){
+  document.body.classList.toggle("brain-en", !!B.en); _bpool = null;
+  const n = brainPool().length, st = bStreak();
+  return `<div class="brainhome"><div class="bintro"><p class="sub topicsub">${T("Korta övningar för minnet, med orden du lär dig. Varje övning tar 3–5 minuter.", "Short memory drills with the words you are learning. Each drill takes 3–5 minutes.")}</p>
+  <button class="chip entog" data-ben aria-pressed="${!!B.en}">${B.en?"Dölj engelska":"Visa engelska"}</button></div>
+  <div class="card bstreak"><span class="cicon">${li("cal",20)}</span><div class="grow"><b>${T(st===1?"1 dag i rad":`${st} dagar i rad`, st===1?"1 day in a row":`${st} days in a row`)}</b><span class="note">${T(`Bästa svit: ${bBestStreak()} dagar · ${n} ord i dina övningar`, `Best streak: ${bBestStreak()} days · ${n} words in your drills`)}</span></div></div>
+  <div class="books">${DRILLS.map(d => { const s = bd(d.id), best = Math.max(0, ...Object.values(s.best||{}).map(Number));
+    return `<section class="book course drill"><div class="chead"><span class="cicon" aria-hidden="true">${li(d.icon,22)}</span><div class="ctitle"><h3>${d.sv}</h3><p class="cdesc dd">${T(d.dsv, d.den)}</p></div></div>
+    <div class="cmeta"><span>${T("Nivå","Level")} <b>${s.level}</b>/3</span><span>${T("Rekord","Best")} <b>${best}</b></span><span>${T(`Spelad ${s.plays} gång${s.plays===1?"":"er"}`, `Played ${s.plays} time${s.plays===1?"":"s"}`)}</span></div>
+    <button class="cnext" data-go="#/brain/${d.id}"><span class="nl"><small>${["Lätt","Medel","Svår"][s.level-1]} · 3–5 min</small><b>${T("Starta övningen","Start the drill")}</b></span><span class="cbtn">Starta ›</span></button></section>`; }).join("")}</div></div>`;
+}
+
+function renderBrain(id){
+  const dr = DRILLS.find(d => d.id === id); if(!dr){ location.hash = "#/"; return; }
+  _bpool = null; const s = bd(id);
+  document.body.classList.toggle("brain-en", !!B.en);
+  app.innerHTML = `<header class="top"><div class="wrap"><button class="iconbtn" data-go="#/">‹ Tillbaka</button><h1>${dr.sv}</h1><button class="iconbtn entog" data-ben aria-pressed="${!!B.en}" aria-label="Visa engelska">EN</button></div></header>
+  <div class="wrap brain"><div class="chead bhd"><span class="cicon">${li(dr.icon,22)}</span><div class="ctitle"><h3>${dr.sv} <small class="ten">${dr.en}</small></h3><p class="cdesc dd">${T(dr.dsv, dr.den)}</p></div></div>
+  <div class="bstat"><span>${T("Nivå","Level")} <b>${s.level}</b>/3</span><span>${T("Poäng","Score")} <b id="bsc">0</b></span><span>${T("Rekord","Best")} <b>${s.best[s.level]||0}</b></span><span id="bprog"></span></div>
+  <div class="cbar"><i id="bbar" style="width:0%"></i></div><div id="bstage" class="bstage"></div><div id="bfb" class="bfb" aria-live="polite"></div></div>`;
+  const stage = $("#bstage"); let score = 0;
+  const c = { lv: s.level, stage,
+    add(n){ score += n; $("#bsc").textContent = score; }, setScore(n){ score = n; $("#bsc").textContent = score; },
+    prog(i, n){ $("#bbar").style.width = Math.round(100*i/n) + "%"; $("#bprog").textContent = `${Math.min(i+1,n)}/${n}`; },
+    fb(sv, en, ok){ const f = $("#bfb"); f.className = "bfb " + (ok ? "good" : "badf"); f.innerHTML = T(sv, en); },
+    end(res){ brainStop(); const lv = s.level, acc = res.acc || 0, prevBest = s.best[lv] || 0, rec = score > prevBest;
+      if(rec) s.best[lv] = score; s.plays++; s.last = today(); s.hist = (s.hist||[]).concat([{d:today(), lv, score, acc:Math.round(acc*100)}]).slice(-20);
+      let move = 0; if(acc >= .85 && lv < 3){ s.level = lv+1; move = 1; } else if(acc < .5 && lv > 1){ s.level = lv-1; move = -1; }
+      if(!B.days.includes(today())) B.days.push(today()); B.days = B.days.slice(-400); bsave();
+      $("#bbar").style.width = "100%"; $("#bfb").innerHTML = ""; $("#bfb").className = "bfb";
+      stage.innerHTML = `<div class="card bres"><p class="lbl">${T("Klart!","Finished!")}</p><div class="today"><div class="stat"><b>${score}</b><span>${T("poäng","points")}</span></div><div class="stat"><b>${Math.round(acc*100)}%</b><span>${T("rätt","correct")}</span></div><div class="stat"><b>${bStreak()}</b><span>${T("dagar i rad","days in a row")}</span></div></div>
+      ${rec?`<p class="brec">${T("Nytt rekord på den här nivån!","New best score at this level!")}</p>`:`<p class="note">${T(`Rekord på nivå ${lv}: ${prevBest}`, `Best at level ${lv}: ${prevBest}`)}</p>`}
+      ${res.extra?`<p class="note">${esc(res.extra)}</p>`:""}
+      <p class="note">${move>0?T(`Bra! Nästa gång: nivå ${s.level}, lite svårare.`, `Well done! Next time: level ${s.level}, a bit harder.`):move<0?T(`Nästa gång: nivå ${s.level}, lite lättare.`, `Next time: level ${s.level}, a bit easier.`):T(`Du stannar på nivå ${lv}.`, `You stay at level ${lv}.`)}</p>
+      <div class="row"><button class="btn primary" id="bagain">${T("Spela igen","Play again")}</button><button class="btn" data-go="#/">${T("Alla övningar","All drills")}</button></div></div>`;
+      $("#bagain").onclick = () => renderBrain(id); }
+  };
+  stage.innerHTML = `<div class="card bstart"><p>${T(dr.dsv, dr.den)}</p><p class="note">${T(`Nivå ${s.level} av 3. Nivån ändras efter hur det går.`, `Level ${s.level} of 3. The level changes with how you do.`)}</p><button class="btn primary" id="bgo">${T("Starta","Start")}</button></div>`;
+  $("#bgo").onclick = () => { stage.innerHTML = ""; dr.run(c); };
+}
+document.addEventListener("click", e => {
+  const tg = e.target.closest && e.target.closest("[data-ben]");
+  if(tg){ B.en = !B.en; bsave(); document.body.classList.toggle("brain-en", B.en); document.querySelectorAll("[data-ben]").forEach(b => { b.setAttribute("aria-pressed", B.en); if(b.classList.contains("chip")) b.textContent = B.en ? "Dölj engelska" : "Visa engelska"; }); return; }
+  const tt = e.target.closest && e.target.closest(".tt"); if(tt && !tt.closest("button")) tt.classList.toggle("show");
+});
+/*BRAIN-END*/
 
 route();
 if("serviceWorker" in navigator && /^https?:/.test(location.protocol) && !window.SINGLE_FILE) navigator.serviceWorker.register("sw.js").catch(()=>{});

@@ -309,3 +309,84 @@ nav.tabs button b{display:inline-flex;height:24px;align-items:center}
 .more{display:flex}
 details.syl li.locked svg.li{vertical-align:-2px;opacity:.8}
 .iconbtn svg.li,.pchip svg.li{vertical-align:middle}
+
+/* ===== Hjärngympa (brain training) ===== */
+.ten{display:none;color:var(--muted);font-size:.86em;font-weight:400;font-style:normal}
+.tt{cursor:default}
+body.brain-en .ten,.tt.show .ten{display:block}
+h3 .ten{display:none}body.brain-en h3 .ten{display:inline;margin-left:6px}
+.bintro{display:flex;align-items:flex-start;gap:12px;justify-content:space-between}
+.bintro .sub{flex:1}
+.entog{min-height:36px;white-space:nowrap;margin-top:14px;cursor:pointer;background:var(--card)}
+.entog[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+header.top .entog{margin-top:0;font-size:13px;font-weight:700;border:1px solid var(--line);min-width:44px;height:36px}
+.bstreak{display:flex;align-items:center;gap:12px;margin:6px 0 12px}
+.bstreak .note{display:block;font-size:13px;color:var(--muted)}
+.cdesc.dd{white-space:normal}
+.drill .cmeta{margin-top:8px}
+.brain{padding-bottom:40px}
+.bhd{margin:18px 0 10px}
+.bstat{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--muted);margin:6px 0 0}
+.bstat b{color:var(--ink)}
+.brain>.cbar{margin:8px 0 14px}
+.bstage{min-height:300px}
+.bq{font-size:17px;font-weight:600;margin:4px 0 12px}
+.bshow{font-family:var(--serif);font-size:34px;text-align:center;min-height:64px;display:flex;align-items:center;justify-content:center;margin:18px 0;letter-spacing:.01em}
+.bshow.big{font-size:40px;min-height:120px;border:1px solid var(--line);border-radius:var(--r);background:var(--card)}
+.bshow.mono{letter-spacing:.12em}
+.bshow u{text-decoration:none;color:var(--accent);border-bottom:2px solid var(--accent);padding:0 .1em}
+.bshow.good{border-color:var(--good)}.bshow.badw{border-color:var(--bad)}
+.bhint{text-align:center;color:var(--muted);margin:0 0 10px}
+.bfb{min-height:48px;margin-top:12px;font-size:15px;padding:10px 12px;border-radius:12px}
+.bfb:empty{padding:0}
+.bfb.good{background:color-mix(in srgb,var(--good) 12%,transparent);color:var(--ink)}
+.bfb.badf{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--ink)}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:640px){.opts{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.opts.letters{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(min-width:640px){.opts.letters{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.opt{min-height:52px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:16px;padding:8px;overflow-wrap:anywhere}
+.opts.big .opt{min-height:60px;font-size:18px}
+.opts.letters .opt{font-size:22px;font-family:var(--serif)}
+.opt.sel{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.opt.ok{border-color:var(--good);background:color-mix(in srgb,var(--good) 14%,var(--card))}
+.opt.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--card))}
+.opt.miss{border-style:dashed;border-color:var(--good)}
+.opt:disabled{cursor:default;opacity:1}.opts.letters .opt:disabled:not(.ok):not(.bad){opacity:.35}
+.pgrid{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(min-width:640px){.pgrid{grid-template-columns:repeat(4,minmax(0,1fr))}.pgrid.n10{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.pcard{min-height:72px;border:1px solid var(--line);border-radius:12px;background:var(--accent-soft);padding:6px;font-size:15px;position:relative}
+.pcard span{visibility:hidden;overflow-wrap:anywhere}
+.pcard.up,.pcard.ok{background:var(--card)}
+.pcard.up span,.pcard.ok span{visibility:visible}
+.pcard.ok{border-color:var(--good);color:var(--good)}
+.pcard:not(.up):not(.ok)::after{content:"";position:absolute;inset:auto 50% 50% auto;width:10px;height:10px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--accent) 45%,transparent);transform:translate(50%,50%)}
+.npad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:8px}
+.nkey{min-height:56px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:16px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.nkey small{font-size:11px;color:var(--muted)}
+.bgot{min-height:44px;text-align:center;font-size:17px;padding:10px;border-bottom:1px solid var(--line);margin-bottom:6px;overflow-wrap:anywhere}
+.wlist{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:16px}
+.wchip{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px 16px;text-align:center;min-width:96px}
+.wchip b{font-family:var(--serif);font-size:20px;font-weight:600;display:block}.wchip small{color:var(--muted)}
+.tbar{margin:0 0 12px}.tbar>i{background:var(--muted)}
+.row.center{justify-content:center}
+.bsame{min-width:180px;min-height:52px;font-size:17px}
+.bres .today,.bstart{margin-top:4px}
+.bres .lbl{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 8px}
+.brec{color:var(--good);font-weight:700}
+.bstart p:first-child{font-size:16px;margin-top:0}
+.brain .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+/* home: single resume card */
+.homegrid.one{grid-template-columns:1fr}
+.resume .lbl{display:flex;align-items:center;gap:6px}
+/* progress: reading section */
+.pcourse{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin:12px 0 0;font-size:14px}
+.pcourse .pcn{color:var(--muted)}.pcourse .cbar{grid-column:1/-1;margin:0}
+nav.tabs button.dot b{position:relative}nav.tabs button.dot b::after{content:"";position:absolute;top:0;right:-4px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.brain .btn,.bstart .btn{min-height:44px}
+.bfb:empty{min-height:0;background:none}
+
+/* No zoom: pinch and double-tap zoom are disabled; scrolling and taps work as normal */
+*{touch-action:manipulation}
+html,body{touch-action:pan-x pan-y}
+input,select,textarea{font-size:16px}

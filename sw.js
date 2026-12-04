@@ -1,5 +1,5 @@
 // Läsa service worker: app shell precached; audio cached as it is played (or via "Save all audio").
-const SHELL_CACHE = "lasa-shell-v4", AUDIO_CACHE = "lasa-audio-v2";
+const SHELL_CACHE = "lasa-shell-v5", AUDIO_CACHE = "lasa-audio-v2";
 const SHELL = ["./", "index.html", "styles.css", "app.js", "data.js", "manifest.webmanifest", "stt/stt.js", "icons/icon-192.png", "icons/icon-180.png", "icons/icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(SHELL_CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== SHELL_CACHE && k !== AUDIO_CACHE && k !== "lasa-stt-lib-v1" && k !== "transformers-cache").map(k => caches.delete(k))))); self.clients.claim(); });
