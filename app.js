@@ -1,3 +1,15 @@
+/*THEME-START*/
+/* Light is the default whatever the phone's setting; Dark or Auto only when picked on Progress. Own key, lasa_v1 untouched. */
+const PKEY = "lasa_prefs_v1";
+function getTheme(){ try{ const p = JSON.parse(localStorage.getItem(PKEY)||"{}"); if(p && (p.theme==="dark"||p.theme==="auto"||p.theme==="light")) return p.theme; }catch(e){} return "light"; }
+const _mq = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
+function applyTheme(){ const t = getTheme(), eff = t==="auto" ? (_mq && _mq.matches ? "dark" : "light") : t;
+  document.documentElement.setAttribute("data-theme", eff);
+  const m = document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content", eff==="dark" ? "#16181b" : "#f4f4f1"); }
+function setTheme(t){ let p = {}; try{ p = JSON.parse(localStorage.getItem(PKEY)||"{}") || {}; }catch(e){} p.theme = t; try{ localStorage.setItem(PKEY, JSON.stringify(p)); }catch(e){} applyTheme(); }
+if(_mq){ const f = () => { if(getTheme()==="auto") applyTheme(); }; _mq.addEventListener ? _mq.addEventListener("change", f) : _mq.addListener && _mq.addListener(f); }
+applyTheme();
+/*THEME-END*/
 /*NOZOOM-START*/
 (function(){
   var stop=function(e){ e.preventDefault(); };
@@ -459,7 +471,7 @@ function renderReader(st, opts){
   app.innerHTML = `<header class="top"><div class="wrap"><button class="iconbtn" data-go="#/" aria-label="Back">‹ Back</button><h1>${esc(st.en||st.title)}</h1>
    <button class="iconbtn" id="fsm" aria-label="Smaller text">A−</button><button class="iconbtn" id="fsp" aria-label="Larger text">A+</button><button class="iconbtn" id="allen" aria-label="Show all English">EN</button></div>${verBar}</header>
   <div class="wrap">${head}
-  <div class="legend"><span>Tap any word</span><span class="mk">on your list</span><span class="sv">saved</span><span><b class="trb" style="margin:0">EN</b> = sentence in English</span><span id="enpct"></span></div></div>
+  <div class="legend"><span>Tap any word</span><span class="mk">on your list</span><span><b class="trb" style="margin:0">EN</b> = sentence in English</span><span id="enpct"></span></div></div>
   <div class="text" id="text">${st.sentences.map((s,i)=>`${sentHTML(s,i)}<span class="tline" data-tl="${i}" hidden>${esc(s.en)}</span> `).join("")}</div>
   ${isR ? checkHTML(st) : ""}</div>
   <div class="player"><div class="wrap">
@@ -901,9 +913,11 @@ function renderProgress(){
   <div class="section"><h3>Weekly notes</h3>${A.hist.length ? A.hist.slice().reverse().map(noteHTML).join("") : `<div class="card empty">Your first weekly note arrives 7 days after you start reading.</div>`}</div>
   <div class="section" id="sec-sh"><h3>Shadowing</h3><div class="card">${shTrendHTML()}<div id="shmodel" style="margin-top:10px"></div></div></div>
   <div class="section" id="sec-ws"><h3>Worksheets</h3><div class="card"><p class="note" style="margin-top:0">5 printable worksheets each week, made from what you read and saved.</p><button class="btn" data-go="#/ws">${li("print",16)} This week's worksheets</button></div></div>
+  <div class="section" id="sec-theme"><h3>Theme</h3><div class="card"><div class="row" style="align-items:center;justify-content:space-between"><span>Colours</span><span class="seg" id="theme">${[["light","Light"],["dark","Dark"],["auto","Auto"]].map(([k,l])=>`<button class="${getTheme()===k?"on":""}" data-th="${k}">${l}</button>`).join("")}</span></div><p class="note" style="margin:10px 0 0">Auto follows your phone's setting.</p></div></div>
   <div class="section" id="sec-off"><h3>Offline</h3><div class="card"><p class="note" style="margin-top:0">Clips you play are kept for offline use. Save all audio now to read anywhere.</p>
    <button class="btn" id="offl">${li("down",16)} Save all audio for offline</button><p class="note" id="offm"></p></div></div></div>`;
   $("#offl").onclick = saveOffline;
+  $("#theme").onclick = e => { const b = e.target.closest("[data-th]"); if(!b) return; setTheme(b.dataset.th); $("#theme").querySelectorAll("button").forEach(x => x.classList.toggle("on", x===b)); };
   $("#npd").onclick = e => { const b=e.target.closest("[data-n]"); if(b){ S.settings.newPerDay=+b.dataset.n; save(); renderProgress(); $("#sec-cards details").open = true; } };
   $("#pool").onclick = e => { const b=e.target.closest("[data-p]"); if(b){ S.settings.pool=b.dataset.p; save(); renderProgress(); $("#sec-cards details").open = true; } };
   shModelCard();
