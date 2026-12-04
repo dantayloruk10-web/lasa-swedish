@@ -316,8 +316,19 @@ document.addEventListener("click", e => { const tb = e.target.closest("[data-tab
 /* ---------- library ---------- */
 function levelChip(){ const L=lvl(); return `<span class="chip lvl">${LEVELS[L].name} · ${LEVELS[L].code}</span>`; }
 function nextCheck(){ const A=S.adapt; if(!A.start) return "Your first level check comes a week after you start reading."; const d=addDays(A.last||A.start,7); return "Next level check "+fmtDate(d)+"."; }
-function partPct(r){ const n = r.sents.length, p = rp(r.id); if(p.done) return 100; return Math.max(shownPct(r.id, n, (S.view[r.id]&&S.view[r.id].mode)||S.mode), n ? Math.min(99, Math.round(100*(p.max+1)/n)) : 0); }
+/* true share of a part read: the best of (English translations tapped/shown in any mode, sentences reached), 100 if flagged done. Read-only on lasa_v1. */
+function partPct(r){ const n = r.sents.length, p = S.rp[r.id] || {max:-1, done:0}; if(p.done) return 100; if(!n) return 0;
+  const v = S.view[r.id], sh = v && v.shown ? Math.max(0, ...Object.values(v.shown).map(a => Array.isArray(a) ? Math.min(100, Math.round(100*a.length/n)) : 0)) : 0;
+  return Math.max(sh, Math.min(100, Math.round(100*((p.max||0)+1)/n)) * (p.max>=0 ? 1 : 0)); }
 function isRead(r){ return partPct(r) >= 100; }
+const isStarted = r => !isRead(r) && (partPct(r) > 0 || (S.rp[r.id] && S.rp[r.id].max >= 0));
+/* when a part was last touched, from everything lasa_v1 already holds (view time, bookmark, sessions, done date) */
+function touched(r){ let t = 0; const v = S.view[r.id]; if(v && v.t) t = Math.max(t, +v.t||0);
+  if(S.bm && S.bm.id===r.id && S.bm.t) t = Math.max(t, +S.bm.t||0);
+  S.sessions.forEach(x => { if(x.id===r.id){ const k = parseInt(String(x._k||"").split("-")[0],10); t = Math.max(t, k>1e12 ? k : (x.d ? Date.parse(x.d+"T12:00:00") : 0)); } });
+  const q = S.rp[r.id]; if(q && q.doneOn) t = Math.max(t, Date.parse(q.doneOn+"T12:00:00")||0);
+  return t; }
+const hasHistory = r => partPct(r) > 0 || touched(r) > 0 || (S.rp[r.id] && S.rp[r.id].max >= 0);
 function rowHTML(r){
   const L=lvl(), w=readingWords(r, L), pct = partPct(r), read = pct >= 100;
   return `<button class="rrow${read?" done":""}" data-go="#/read/${r.id}"><span class="day">Part ${r.n}<small>of ${r.book.readings.length}</small></span><span class="rt"><b>${esc(r.en||r.title)}</b><small><span lang="sv">${esc(r.title)}</span> · ${estMin(w)} min</small><span class="bar"><i style="width:${pct}%"></i></span></span><span class="tick">${read?`${li("check",16)}<em>Read</em>`:`${pct}%`}</span></button>`;
@@ -328,36 +339,42 @@ let U = {}; try { U = JSON.parse(localStorage.getItem(UKEY)||"{}") || {}; } catc
 U = Object.assign({v:1, last:{}}, U); if(!U.last || typeof U.last!=="object") U.last = {};
 const usave = () => { try { localStorage.setItem(UKEY, JSON.stringify(U)); } catch(e) {} };
 const tabOfBook = b => b.tab==="topics" ? "topics" : b.tab==="novels" ? "novels" : "golf";
-function noteLast(kind, id){ const t = kind==="story" ? "golf" : (RMAP[id] ? tabOfBook(RMAP[id].book) : null); if(!t) return; U.last[t] = {kind, id}; usave(); }
+function noteLast(kind, id){ const t = kind==="story" ? "golf" : (RMAP[id] ? tabOfBook(RMAP[id].book) : null); if(!t) return; U.last[t] = {kind, id, t:Date.now()}; usave(); }
 function tabReadings(t){ return t==="novels" ? READINGS : t==="golf" ? GOLF.concat(D.books.filter(b=>b.tab==="golf" && !b.golf).flatMap(b=>b.readings)) : D.books.filter(b=>b.tab==="topics").flatMap(b=>b.readings); }
 function tabBanner(t){
   if(t==="brain") return brainBanner();
   const rs = tabReadings(t); let r = null, story = null, cont = false;
-  const L0 = U.last[t] || (S.bm && (S.bm.kind==="reading" ? (RMAP[S.bm.id] && tabOfBook(RMAP[S.bm.id].book)===t ? {kind:"reading", id:S.bm.id} : null) : (t==="golf" ? {kind:"story", id:S.bm.id} : null)));
-  if(L0 && L0.kind==="story"){ story = D.stories.find(x=>x.id===L0.id); const n = story ? story.sentences.length : 0; if(story && (S.progress[story.id]||0) < n) cont = true; else story = null; }
-  if(!story){
-    if(L0 && L0.kind==="reading" && RMAP[L0.id] && !isRead(RMAP[L0.id])){ r = RMAP[L0.id]; cont = true; }
-    if(!r){ const started = rs.find(x => !isRead(x) && rp(x.id).max >= 0); if(started){ r = started; cont = true; } }
-    if(!r && L0 && L0.kind==="reading" && RMAP[L0.id]){ const b = RMAP[L0.id].book; r = b.readings.find(x => !isRead(x)) || null; }
-    if(!r) r = rs.find(x => !isRead(x)) || null;
-  }
+  /* newest signal wins: lasa_ui_v1 (this tab's last open), else the whole reading history already in lasa_v1 */
+  const cand = [];
+  const ul = U.last[t]; if(ul) cand.push({k:ul.kind, id:ul.id, t:+ul.t||1});
+  rs.forEach(x => { if(hasHistory(x)) cand.push({k:"reading", id:x.id, t:touched(x)}); });
+  if(S.bm && S.bm.t){ if(S.bm.kind==="reading" && RMAP[S.bm.id] && tabOfBook(RMAP[S.bm.id].book)===t) cand.push({k:"reading", id:S.bm.id, t:+S.bm.t}); else if(S.bm.kind!=="reading" && t==="golf") cand.push({k:"story", id:S.bm.id, t:+S.bm.t}); }
+  cand.sort((a,b) => b.t - a.t);
+  const top = cand.find(c => c.k==="story" ? D.stories.some(x=>x.id===c.id) : RMAP[c.id] && tabOfBook(RMAP[c.id].book)===t);
+  if(top && top.k==="story"){ story = D.stories.find(x=>x.id===top.id); const n = story.sentences.length; if((S.progress[story.id]||0) < n) cont = true; else story = null; }
+  if(!story && top && top.k==="reading"){ const tr = RMAP[top.id];
+    if(!isRead(tr)){ r = tr; cont = true; }
+    else { r = tr.book.readings.find(x => !isRead(x)) || null; if(r) cont = isStarted(r); } }
+  if(!story && !r){ const st = rs.filter(isStarted).sort((a,b) => touched(b)-touched(a))[0]; if(st){ r = st; cont = true; } }
+  if(!story && !r) r = rs.find(x => !isRead(x)) || null;
   if(story) return `<button class="tbanner" data-go="#/story/${story.id}">${li("bmk",16)}<span class="tb"><b>Continue: ${esc(story.en)}</b><small>Short story</small></span><span class="cbtn">›</span></button>`;
   if(!r) return `<div class="tbanner done">${li("check",16)}<span class="tb"><b>Everything on this tab is read</b></span></div>`;
-  return `<button class="tbanner" data-go="#/read/${r.id}">${li(cont?"bmk":"book",16)}<span class="tb"><b>${cont?"Continue":"Next"}: ${esc(r.en||r.title)}</b><small>Part ${r.n} of ${r.book.readings.length} · ${esc(r.book.golf?"Golf coaching":r.book.en||r.book.title)}</small></span><span class="cbtn">›</span></button>`;
+  const pc = partPct(r);
+  return `<button class="tbanner" data-go="#/read/${r.id}">${li(cont?"bmk":"book",16)}<span class="tb"><b>${cont?"Continue":"Next"}: ${esc(r.en||r.title)}</b><small>Part ${r.n} of ${r.book.readings.length} · ${esc(r.book.golf?"Golf coaching":r.book.en||r.book.title)}${cont&&pc?` · ${pc}% read`:""}</small></span><span class="cbtn">›</span></button>`;
 }
 function renderLibrary(){
   const L = lvl();
   const VIS = 4;
   const dripped = b => b.tab==="topics" || (b.tab==="golf" && !b.golf);
-  const courseHTML = (b, srcTxt, drip) => { const n=b.readings.length, doneN=b.readings.filter(r=>rp(r.id).done).length, vis = drip ? Math.min(n, VIS+doneN) : n, shown=b.readings.slice(0,vis);
+  const courseHTML = (b, srcTxt, drip) => { const n=b.readings.length, doneN=b.readings.filter(isRead).length, lastS = Math.max(-1, ...b.readings.map((r,i)=>hasHistory(r)?i:-1)), vis = drip ? Math.min(n, Math.max(VIS+doneN, lastS+1)) : n, shown=b.readings.slice(0,vis);
     const mins = Math.round(b.readings.reduce((t,r)=>t+estMin(readingWords(r,L)),0)/Math.max(1,n));
-    const readN = b.readings.filter(isRead).length, nxt = shown.find(r=>!isRead(r)), started = nxt && rp(nxt.id).max>=0, pctC = Math.round(100*readN/Math.max(1,n)), all = readN===n;
+    const readN = doneN, inProg = b.readings.filter(isStarted).length, nxt = shown.filter(isStarted).sort((a,c)=>touched(c)-touched(a))[0] || shown.find(r=>!isRead(r)), started = !!nxt && isStarted(nxt), pctC = Math.round(b.readings.reduce((t,r)=>t+partPct(r),0)/Math.max(1,n)), all = readN===n;
     const lab = r => "Part "+r.n+" of "+n;
     const badge = b.tab==="topics" ? (b.kind==="orig" ? `<span class="badge cur">Current rules</span>` : `<span class="badge bg">Background</span>`) : (b.tab==="golf" ? `<span class="badge">Golf book</span>` : "");
     const by = b.author&&b.author!=="–" ? esc(b.author)+(b.year&&b.year!=="–"?" · "+esc(b.year):"") : "";
     const syl = drip && n>2 ? `<details class="syl"><summary>All ${n} part titles</summary><ol>${b.readings.map((r,i)=>`<li class="${i<vis?"open":"locked"}">${i<vis?`<a data-go="#/read/${r.id}">${esc(r.en||r.title)}</a>`:`${li("lock",14)} ${esc(r.en||r.title)}`}<small lang="sv"> · ${esc(r.title)}</small></li>`).join("")}</ol></details>` : "";
     return `<section class="book course${all?" complete":""}"><div class="chead"><span class="cicon" aria-hidden="true">${all?li("check",22):bookIcon(b)}</span><div class="ctitle"><h3>${esc(b.en||b.title)}</h3><p class="cdesc"><span lang="sv">${esc(b.title)}</span>${by?" · "+by:""}</p></div>${all?`<span class="badge readb">${li("check",13)} Read</span>`:""}</div>
-    <div class="cmeta"><span><b>${readN} of ${n}</b> parts read</span><span class="cpct">${pctC}%</span></div>
+    <div class="cmeta"><span><b>${readN} of ${n}</b> parts read${inProg?` · ${inProg} in progress`:""}</span><span class="cpct">${pctC}%</span></div>
     <div class="cbar" role="progressbar" aria-valuenow="${pctC}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pctC}%"></i></div>
     ${nxt ? `<button class="cnext" data-go="#/read/${nxt.id}"><span class="nl"><small>${started?"Continue":"Next"} · ${lab(nxt)}</small><b>${esc(nxt.en||nxt.title)}</b></span><span class="cbtn">${started?"Continue":"Start"} ›</span></button>` : all ? "" : `<p class="cdone">Finish a part to open the next one.</p>`}
     <details class="parts"><summary>All parts<span>${n>vis?`${shown.length} open · ${n-vis} locked`:`${n} parts`}</span></summary>${b.about?`<p class="about">${esc(b.about)}</p>`:""}${b.asof?`<p class="about asof">${/^as of/i.test(b.asof)?esc(b.asof):`Up to date as of ${esc(b.asof)}.`}</p>`:""}${shown.map(rowHTML).join("")}${n>vis?`<p class="more">${li("lock",14)} Finish a part to open the next one.</p>`:""}${syl}<p class="src">${srcTxt}</p></details></section>`; };
@@ -366,8 +383,8 @@ function renderLibrary(){
   const pdSrc = b => `Adapted into Swedish from the public-domain English original. <a href="${esc(b.url)}" target="_blank" rel="noopener">Source</a>`;
   const golfBooks = D.books.filter(b=>b.tab==="golf" && !b.golf).map(b => bookHTML(b, pdSrc(b))).join("");
   const TCATS = [["Tax","Tax"],["Law","Law"],["Business","Business"],["Investing","Investing"],["Finance","Finance & accounting"],["Forestry","Forestry"],["Engineering","Engineering"],["Career","Career"]];
-  const topicHTML = TCATS.map(([c,label],ci) => { const bs = D.books.filter(b=>b.tab==="topics" && b.cat===c); const parts=bs.reduce((t,b)=>t+b.readings.length,0), readC=bs.reduce((t,b)=>t+b.readings.filter(isRead).length,0), act=bs.some(b=>b.readings.some(r=>rp(r.id).max>=0||rp(r.id).done));
-    return `<details class="cat${parts&&readC===parts?" complete":""}"${act?" open":""}><summary><span class="cl">${label}</span><span class="cc">${parts&&readC===parts?`${li("check",14)} Read · `:""}${readC} of ${parts} parts read</span></summary>` + (bs.length ? `<div class="books">${bs.map(b => bookHTML(b, b.kind==="orig" ? `Original plain-language explainer written for Läsa. ${esc(b.note||"")} <a href="${esc(b.url)}" target="_blank" rel="noopener">Authority site</a>` : pdSrc(b))).join("")}</div>` : `<p class="soon">More readings coming soon.</p>`) + `</details>`; }).join("");
+  const topicHTML = TCATS.map(([c,label],ci) => { const bs = D.books.filter(b=>b.tab==="topics" && b.cat===c); const parts=bs.reduce((t,b)=>t+b.readings.length,0), readC=bs.reduce((t,b)=>t+b.readings.filter(isRead).length,0), prog=bs.reduce((t,b)=>t+b.readings.filter(isStarted).length,0), act=readC>0||prog>0;
+    return `<details class="cat${parts&&readC===parts?" complete":""}"${act?" open":""}><summary><span class="cl">${label}</span><span class="cc">${parts&&readC===parts?`${li("check",14)} Read · `:""}${readC} of ${parts} parts read${prog?` · ${prog} in progress`:""}</span></summary>` + (bs.length ? `<div class="books">${bs.map(b => bookHTML(b, b.kind==="orig" ? `Original plain-language explainer written for Läsa. ${esc(b.note||"")} <a href="${esc(b.url)}" target="_blank" rel="noopener">Authority site</a>` : pdSrc(b))).join("")}</div>` : `<p class="soon">More readings coming soon.</p>`) + `</details>`; }).join("");
   const tab = ["novels","golf","topics","brain"].includes(S.tab) ? S.tab : "novels";
   const tabs = [["novels","book","Novels","Novels"],["golf","flag","Golf & my stories","Golf"],["topics","cap","Learn topics","Topics"],["brain","brain","Brain training","Brain"]];
   const tabBar = `<nav class="libtabs" role="tablist">${tabs.map(([k,i,l,sh])=>`<button role="tab" aria-selected="${tab===k}" aria-label="${l}" class="${tab===k?"on":""}" data-tab="${k}"><span>${li(i,17)}</span><em class="tl">${l}</em><em class="ts">${sh}</em></button>`).join("")}</nav>`;
@@ -376,7 +393,7 @@ function renderLibrary(){
     return `<button class="card story-card" data-go="#/story/${s.id}"><div class="emoji">${li("doc",22)}</div><h2>${esc(s.en)}</h2><p class="en" lang="sv">${esc(s.title)}</p>
     <div class="meta"><span class="chip">${s.words} words</span><span class="chip">${shownPct(s.id, n, 'auto')}% read</span></div>
     <div class="bar"><i style="width:${shownPct(s.id, n, 'auto')}%"></i></div></button>`}).join("")}</div>`;
-  const cnt = rs => `${rs.filter(isRead).length} of ${rs.length} parts read`;
+  const cnt = rs => { const p = rs.filter(isStarted).length; return `${rs.filter(isRead).length} of ${rs.length} parts read${p?` · ${p} in progress`:""}`; };
   const golfAll = GOLF.concat(D.books.filter(b=>b.tab==="golf" && !b.golf).flatMap(b=>b.readings));
   const tabBody = tab==="brain" ? brainHome() : tab==="novels" ? `<h3 class="sec">Novels · ${cnt(READINGS)}</h3><div class="books">${novelBooks}</div>`
     : tab==="golf" ? `<h3 class="sec">Golf · ${cnt(golfAll)}</h3><section class="book golfbox${GOLF.every(isRead)?" complete":""}"><details class="parts" open><summary>Coaching readings<span>${GOLF.filter(isRead).length} of ${GOLF.length} read</span></summary>${GOLF.map(rowHTML).join("")}</details></section><h3 class="sec">Golf books</h3><div class="books">${golfBooks}</div>${storiesHTML}`
@@ -865,7 +882,7 @@ function renderProgress(){
   const last = A.hist[A.hist.length-1];
   const allR = D.books.flatMap(b=>b.readings), readAll = allR.filter(isRead).length;
   const {due, fresh} = sessionItems(), up = upcoming(), mx = Math.max(1,...up.map(d=>d.n)), learned = Object.values(S.srs).filter(r=>r.box>=2).length;
-  const on = D.books.filter(b=>b.readings.some(r=>rp(r.id).max>=0||rp(r.id).done));
+  const on = D.books.filter(b=>b.readings.some(r=>isRead(r)||isStarted(r)));
   app.innerHTML = `<header class="top"><div class="wrap"><h1>Progress</h1></div></header><div class="wrap" style="padding-bottom:110px">
   <div class="section ovw"><div class="card"><div class="today"><div class="stat"><b>${readAll}<small> of ${allR.length}</small></b><span>parts read</span></div><div class="stat"><b>${S.saved.length}</b><span>saved words</span></div><div class="stat"><b>${LEVELS[L].code}</b><span>your level</span></div></div><div class="jump"><a data-jump="cards">Cards</a><a data-jump="rd">Reading</a><a data-jump="lvl">Level</a><a data-jump="ws">Worksheets</a></div></div></div>
   <div class="section" id="sec-cards"><h3>Today's cards</h3><div class="card"><div class="today"><div class="stat"><b>${fresh.length}</b><span>new</span></div><div class="stat"><b>${due.length}</b><span>to review</span></div><div class="stat"><b>${learned}</b><span>learned</span></div></div>
@@ -874,7 +891,7 @@ function renderProgress(){
    <details class="cset"><summary>Card settings</summary><div class="row" style="align-items:center;justify-content:space-between;margin-top:10px"><span>New cards per day</span><span class="seg" id="npd">${[10,25,40].map(n=>`<button class="${S.settings.newPerDay===n?"on":""}" data-n="${n}">${n}</button>`).join("")}</span></div>
    <div class="row" style="align-items:center;justify-content:space-between;margin-top:12px"><span>Cards from</span><span class="seg" id="pool">${[["all","Both"],["list","My list"],["saved","Saved"]].map(([k,l])=>`<button class="${S.settings.pool===k?"on":""}" data-p="${k}">${l}</button>`).join("")}</span></div>
    <p class="note" style="margin:12px 0 0">Missed cards come back in 3 days. Known cards come back in 1 week, 2 weeks, then a month.</p></details></div></div>
-  <div class="section" id="sec-rd"><h3>Reading</h3><div class="card">${on.length ? on.map(b=>{ const n=b.readings.length, d=b.readings.filter(isRead).length, all=d===n; return `<div class="pcourse${all?" complete":""}"><span class="pct">${all?li("check",14)+" ":""}${esc(b.en||b.title)}</span><span class="pcn">${all?"Read":`${d} of ${n}`}</span><div class="cbar"><i style="width:${Math.round(100*d/n)}%"></i></div></div>`; }).join("") : `<p class="note" style="margin:0">Nothing started yet. Open any part on the Novels, Golf or Topics tab.</p>`}</div></div>
+  <div class="section" id="sec-rd"><h3>Reading</h3><div class="card">${on.length ? on.map(b=>{ const n=b.readings.length, d=b.readings.filter(isRead).length, ip=b.readings.filter(isStarted).length, all=d===n, pc=Math.round(b.readings.reduce((t,r)=>t+partPct(r),0)/n); return `<div class="pcourse${all?" complete":""}"><span class="pct">${all?li("check",14)+" ":""}${esc(b.en||b.title)}</span><span class="pcn">${all?"Read":`${d} of ${n} read${ip?` · ${ip} in progress`:""}`}</span><div class="cbar"><i style="width:${pc}%"></i></div></div>`; }).join("") : `<p class="note" style="margin:0">Nothing started yet. Open any part on the Novels, Golf or Topics tab.</p>`}</div></div>
   <div class="section" id="sec-lvl"><h3>Your level</h3><div class="card"><div class="ladder">${[1,2,3,4].map(k=>`<div class="${k===L?"on":""}"><b>${LEVELS[k].code}</b><span>${LEVELS[k].name}</span></div>`).join("")}</div>
    <p><b>${LEVELS[L].name} · ${LEVELS[L].code}:</b> ${LEVELS[L].desc}.</p>
    <p class="note">${last ? esc(last.why) : "You start at Level 1, the simpler version of each passage."} ${nextCheck()}</p>
