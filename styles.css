@@ -311,10 +311,8 @@ details.syl li.locked svg.li{vertical-align:-2px;opacity:.8}
 .iconbtn svg.li,.pchip svg.li{vertical-align:middle}
 
 /* ===== Hjärngympa (brain training) ===== */
-.ten{display:none;color:var(--muted);font-size:.86em;font-weight:400;font-style:normal}
+.tt .ten{display:block}.tt .tsv{display:block;color:var(--muted);font-size:.82em;font-weight:400;margin-top:2px}
 .tt{cursor:default}
-body.brain-en .ten,.tt.show .ten{display:block}
-h3 .ten{display:none}body.brain-en h3 .ten{display:inline;margin-left:6px}
 .bintro{display:flex;align-items:flex-start;gap:12px;justify-content:space-between}
 .bintro .sub{flex:1}
 .entog{min-height:36px;white-space:nowrap;margin-top:14px;cursor:pointer;background:var(--card)}
@@ -390,3 +388,43 @@ nav.tabs button.dot b{position:relative}nav.tabs button.dot b::after{content:"";
 *{touch-action:manipulation}
 html,body{touch-action:pan-x pan-y}
 input,select,textarea{font-size:16px}
+.npad.wpad{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+.npad.wpad .nkey{padding:6px 8px;overflow-wrap:anywhere;text-align:center}
+
+/* Bottom bar pinned to the visible bottom edge (see PINBAR in app.js); content never hides behind it */
+html{min-height:100%;background:var(--bg)}
+body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh}
+nav.tabs{bottom:var(--vvb,0px)}
+.player{bottom:var(--vvb,0px)}
+.sheet{bottom:var(--vvb,0px)}
+#app{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+body.kb-open nav.tabs{display:none}
+
+/* simple-labels batch: read/total, green read state, per-tab banner */
+.rrow .day{flex:0 0 58px;line-height:1.15}.rrow .day small{display:block;font-size:10.5px;font-weight:600;color:var(--muted);text-transform:none;letter-spacing:0}
+.rrow .tick{font-size:12.5px;font-weight:600;min-width:40px}
+.rrow.done{background:color-mix(in srgb,var(--good) 7%,transparent)}
+.rrow.done .day{color:var(--good)}
+.rrow.done .tick{display:flex;flex-direction:column;align-items:center;font-size:12px}.rrow.done .tick em{font-style:normal;font-size:11px;font-weight:700}
+.rrow.done .bar>i{background:var(--good)}
+.course.complete{border-color:color-mix(in srgb,var(--good) 55%,var(--line));box-shadow:inset 4px 0 0 var(--good)}
+.course.complete .cicon{color:var(--good);background:color-mix(in srgb,var(--good) 12%,transparent)}
+.badge.readb{color:var(--good);border-color:color-mix(in srgb,var(--good) 45%,var(--line));background:color-mix(in srgb,var(--good) 10%,transparent);display:inline-flex;align-items:center;gap:3px}
+.cmeta{justify-content:space-between}.cmeta .cpct{font-weight:700;color:var(--ink)}
+.course.complete .cmeta .cpct{color:var(--good)}
+details.cat.complete>summary .cc{color:var(--good);font-weight:600}
+.pcourse.complete .pct,.pcourse.complete .pcn{color:var(--good);font-weight:600}.pcourse.complete .cbar>i{background:var(--good)}
+.tbanner{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:10px 0 4px;padding:8px 12px;min-height:44px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:12px;background:var(--accent-soft);color:var(--ink);cursor:pointer}
+.tbanner>svg{flex:0 0 auto;color:var(--accent)}
+.tbanner .tb{flex:1;min-width:0;display:flex;flex-direction:column}
+.tbanner .tb b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbanner .tb small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbanner .cbtn{flex:0 0 auto;font-size:20px;color:var(--accent);background:none;padding:0}
+.tbanner.done{border-color:color-mix(in srgb,var(--good) 45%,var(--line));background:color-mix(in srgb,var(--good) 10%,transparent);cursor:default}.tbanner.done>svg{color:var(--good)}
+.bline{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--muted);margin:6px 0 0}.bline b{color:var(--ink)}
+.drill .dd{margin:8px 0 0 54px;font-size:14px;color:var(--muted)}
+.ovw .stat b small{font-size:.55em;color:var(--muted);font-weight:600}
+details.cset{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}details.cset>summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--accent)}
+#sec-cards .week{margin-top:14px}
+.ovw .today,.ovw .today:is(*){grid-template-columns:repeat(3,1fr)!important}
+.drill .cnext .nl small{text-transform:none;letter-spacing:0;font-weight:500}

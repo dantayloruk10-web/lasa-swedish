@@ -23,16 +23,40 @@
   }, {passive:false});
 })();
 /*NOZOOM-END*/
+/*PINBAR-START*/
+/* Keep the bottom bar on the visible bottom edge. iOS can leave the layout viewport shorter than the screen
+   (after the keyboard closes, or when the page ended up zoomed out), which made the fixed bar float mid-screen. */
+(function(){
+  var vv = window.visualViewport, root = document.documentElement, meta = document.querySelector('meta[name=viewport]');
+  var typing = function(){ var a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
+  var pin = function(){
+    var kb = typing(); document.body && document.body.classList.toggle("kb-open", kb);
+    if(!vv){ return; }
+    var d = window.innerHeight - (vv.offsetTop + vv.height);
+    if(kb || Math.abs(d) < 1) d = 0;
+    root.style.setProperty("--vvb", Math.round(d) + "px");
+  };
+  var rescale = function(){ if(!vv || !meta || vv.scale > 0.99) return; var c = meta.content; meta.content = c + ", minimum-scale=1"; setTimeout(function(){ meta.content = c; pin(); }, 60); };
+  if(vv){ vv.addEventListener("resize", pin); vv.addEventListener("scroll", pin); }
+  window.addEventListener("resize", pin); window.addEventListener("orientationchange", function(){ setTimeout(function(){ rescale(); pin(); }, 300); });
+  window.addEventListener("pageshow", function(){ rescale(); pin(); });
+  document.addEventListener("focusin", pin);
+  document.addEventListener("focusout", function(){ setTimeout(function(){ if(!typing()){ window.scrollTo(window.scrollX, window.scrollY); rescale(); } pin(); }, 80); });
+  document.addEventListener("visibilitychange", function(){ if(!document.hidden){ rescale(); pin(); } });
+  pin();
+})();
+/*PINBAR-END*/
 (function(){
 "use strict";
 const D = window.APP_DATA, AB = window.AUDIO_BASE || "audio/";
 const $ = (s, el=document) => el.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const KEY = "lasa_v1";
-const DEF = {rate:1, voice:"native", newPerDay:10, pool:"all", fs:22, sayOnTap:true};
+const DEF = {rate:1, voice:"native", newPerDay:25, pool:"all", fs:22, sayOnTap:true};
 let stored = {}; try { stored = JSON.parse(localStorage.getItem(KEY)||"{}"); } catch(e) {}
 const S = Object.assign({saved:[], srs:{}, progress:{}, rp:{}, bm:null, sessions:[], lookups:{}, adapt:null, mode:"auto", todayPick:null}, stored);
 S.settings = Object.assign({}, DEF, S.settings);
+if(!S.settings.npd25){ S.settings.newPerDay = 25; S.settings.npd25 = 1; } // one-time move to the new default of 25
 if(!Array.isArray(S.removed)) S.removed = [];
 if(!S.view || typeof S.view!=="object") S.view = {};
 if(!S.adapt) S.adapt = {level:1, start:null, last:null, hist:[]};
@@ -139,12 +163,6 @@ function makeView(r, mode){
   return {kind:"reading", id:r.id, r, title:r.title, en:r.en, emoji:r.book.emoji, level:LEVELS[L].code, L, mode, sentences, words};
 }
 const rp = id => (S.rp[id] = S.rp[id] || {max:-1, done:0, chk:{}});
-function todaysReading(){
-  const t = today();
-  if(S.todayPick && S.todayPick.d===t && RMAP[S.todayPick.id]) return RMAP[S.todayPick.id];
-  const r = READINGS.find(x=>!rp(x.id).done) || null;
-  return r;
-}
 
 /* ---------- audio ---------- */
 const audio = new Audio(); audio.preload = "auto";
@@ -298,56 +316,73 @@ document.addEventListener("click", e => { const tb = e.target.closest("[data-tab
 /* ---------- library ---------- */
 function levelChip(){ const L=lvl(); return `<span class="chip lvl">${LEVELS[L].name} · ${LEVELS[L].code}</span>`; }
 function nextCheck(){ const A=S.adapt; if(!A.start) return "Your first level check comes a week after you start reading."; const d=addDays(A.last||A.start,7); return "Next level check "+fmtDate(d)+"."; }
+function partPct(r){ const n = r.sents.length, p = rp(r.id); if(p.done) return 100; return Math.max(shownPct(r.id, n, (S.view[r.id]&&S.view[r.id].mode)||S.mode), n ? Math.min(99, Math.round(100*(p.max+1)/n)) : 0); }
+function isRead(r){ return partPct(r) >= 100; }
 function rowHTML(r){
-  const p = rp(r.id), L=lvl(), n=r.sents.length, w=readingWords(r, L), pct = shownPct(r.id, n, (S.view[r.id]&&S.view[r.id].mode)||S.mode);
-  return `<button class="rrow${p.done?" done":""}" data-go="#/read/${r.id}"><span class="day">${r.day?("Day "+r.day):(r.book.tab==="topics"||r.book.readings.length>3?("Part "+r.n):"Golf")}</span><span class="rt"><b>${esc(r.title)}</b><small>${esc(r.en)} · ≈ ${estMin(w)} min · ${w} words · ${LEVELS[L].code}</small><span class="bar"><i style="width:${pct}%"></i></span></span><span class="tick">${p.done?li("check",18):pct?pct+"%":""}</span></button>`;
+  const L=lvl(), w=readingWords(r, L), pct = partPct(r), read = pct >= 100;
+  return `<button class="rrow${read?" done":""}" data-go="#/read/${r.id}"><span class="day">Part ${r.n}<small>of ${r.book.readings.length}</small></span><span class="rt"><b>${esc(r.en||r.title)}</b><small><span lang="sv">${esc(r.title)}</span> · ${estMin(w)} min</small><span class="bar"><i style="width:${pct}%"></i></span></span><span class="tick">${read?`${li("check",16)}<em>Read</em>`:`${pct}%`}</span></button>`;
+}
+/* per-tab "continue" banner; last opened reading per tab lives in its own key (lasa_ui_v1), lasa_v1 is only read */
+const UKEY = "lasa_ui_v1";
+let U = {}; try { U = JSON.parse(localStorage.getItem(UKEY)||"{}") || {}; } catch(e) { U = {}; }
+U = Object.assign({v:1, last:{}}, U); if(!U.last || typeof U.last!=="object") U.last = {};
+const usave = () => { try { localStorage.setItem(UKEY, JSON.stringify(U)); } catch(e) {} };
+const tabOfBook = b => b.tab==="topics" ? "topics" : b.tab==="novels" ? "novels" : "golf";
+function noteLast(kind, id){ const t = kind==="story" ? "golf" : (RMAP[id] ? tabOfBook(RMAP[id].book) : null); if(!t) return; U.last[t] = {kind, id}; usave(); }
+function tabReadings(t){ return t==="novels" ? READINGS : t==="golf" ? GOLF.concat(D.books.filter(b=>b.tab==="golf" && !b.golf).flatMap(b=>b.readings)) : D.books.filter(b=>b.tab==="topics").flatMap(b=>b.readings); }
+function tabBanner(t){
+  if(t==="brain") return brainBanner();
+  const rs = tabReadings(t); let r = null, story = null, cont = false;
+  const L0 = U.last[t] || (S.bm && (S.bm.kind==="reading" ? (RMAP[S.bm.id] && tabOfBook(RMAP[S.bm.id].book)===t ? {kind:"reading", id:S.bm.id} : null) : (t==="golf" ? {kind:"story", id:S.bm.id} : null)));
+  if(L0 && L0.kind==="story"){ story = D.stories.find(x=>x.id===L0.id); const n = story ? story.sentences.length : 0; if(story && (S.progress[story.id]||0) < n) cont = true; else story = null; }
+  if(!story){
+    if(L0 && L0.kind==="reading" && RMAP[L0.id] && !isRead(RMAP[L0.id])){ r = RMAP[L0.id]; cont = true; }
+    if(!r){ const started = rs.find(x => !isRead(x) && rp(x.id).max >= 0); if(started){ r = started; cont = true; } }
+    if(!r && L0 && L0.kind==="reading" && RMAP[L0.id]){ const b = RMAP[L0.id].book; r = b.readings.find(x => !isRead(x)) || null; }
+    if(!r) r = rs.find(x => !isRead(x)) || null;
+  }
+  if(story) return `<button class="tbanner" data-go="#/story/${story.id}">${li("bmk",16)}<span class="tb"><b>Continue: ${esc(story.en)}</b><small>Short story</small></span><span class="cbtn">›</span></button>`;
+  if(!r) return `<div class="tbanner done">${li("check",16)}<span class="tb"><b>Everything on this tab is read</b></span></div>`;
+  return `<button class="tbanner" data-go="#/read/${r.id}">${li(cont?"bmk":"book",16)}<span class="tb"><b>${cont?"Continue":"Next"}: ${esc(r.en||r.title)}</b><small>Part ${r.n} of ${r.book.readings.length} · ${esc(r.book.golf?"Golf coaching":r.book.en||r.book.title)}</small></span><span class="cbtn">›</span></button>`;
 }
 function renderLibrary(){
-  const {due, fresh} = sessionItems(), L = lvl();
-  const tr = todaysReading(), bm = S.bm && (S.bm.kind==="reading" ? RMAP[S.bm.id] : D.stories.find(s=>s.id===S.bm.id));
-  /* one resume card: last bookmark if there is one, else today's reading (progress, notes and worksheets live on the Progress tab) */
-  let resumeCard = "";
-  if(bm){ const isR=S.bm.kind==="reading", n=isR?bm.sents.length:bm.sentences.length, i=Math.min(S.bm.i||0, n-1), src=isR?(bm.book.title+(bm.day?" · Day "+bm.day:" · Part "+bm.n)):"Short story";
-    resumeCard = `<button class="card today-card resume" data-go="${isR?"#/read/":"#/story/"}${S.bm.id}"><div class="lbl">${li("bmk",14)} Continue where you left off</div><h2>${esc(bm.title)}</h2><p class="en">${esc(src)} · sentence ${i+1} of ${n}</p><div class="go">Continue ›</div></button>`; }
-  else if(tr){ const w=readingWords(tr,L);
-    resumeCard = `<button class="card today-card resume" data-go="#/read/${tr.id}"><div class="lbl">Today's reading · Day ${tr.day} of ${READINGS.length}</div><h2>${esc(tr.title)}</h2><p class="en">${esc(tr.book.title)} · ≈ ${estMin(w)} min</p><div class="go">Start reading ›</div></button>`; }
+  const L = lvl();
   const VIS = 4;
   const dripped = b => b.tab==="topics" || (b.tab==="golf" && !b.golf);
   const courseHTML = (b, srcTxt, drip) => { const n=b.readings.length, doneN=b.readings.filter(r=>rp(r.id).done).length, vis = drip ? Math.min(n, VIS+doneN) : n, shown=b.readings.slice(0,vis);
     const mins = Math.round(b.readings.reduce((t,r)=>t+estMin(readingWords(r,L)),0)/Math.max(1,n));
-    const nxt = shown.find(r=>!rp(r.id).done), started = nxt && rp(nxt.id).max>=0, pctC = Math.round(100*doneN/Math.max(1,n));
-    const unit = b.tab==="novels" ? "readings" : "parts", lab = r => r.day ? "Day "+r.day : "Part "+r.n;
+    const readN = b.readings.filter(isRead).length, nxt = shown.find(r=>!isRead(r)), started = nxt && rp(nxt.id).max>=0, pctC = Math.round(100*readN/Math.max(1,n)), all = readN===n;
+    const lab = r => "Part "+r.n+" of "+n;
     const badge = b.tab==="topics" ? (b.kind==="orig" ? `<span class="badge cur">Current rules</span>` : `<span class="badge bg">Background</span>`) : (b.tab==="golf" ? `<span class="badge">Golf book</span>` : "");
     const by = b.author&&b.author!=="–" ? esc(b.author)+(b.year&&b.year!=="–"?" · "+esc(b.year):"") : "";
-    const syl = drip && n>2 ? `<details class="syl"><summary>Full course syllabus · ${n} ${unit}${n>vis?` · ${n-vis} more ready`:""}</summary><ol>${b.readings.map((r,i)=>`<li class="${i<vis?"open":"locked"}">${i<vis?`<a data-go="#/read/${r.id}">${esc(r.title)}</a>`:`${li("lock",14)} ${esc(r.title)}`}<small> · ${esc(r.en)}</small></li>`).join("")}</ol></details>` : "";
-    return `<section class="book course${doneN===n?" complete":""}"><div class="chead"><span class="cicon" aria-hidden="true">${bookIcon(b)}</span><div class="ctitle"><h3>${esc(b.title)}</h3><p class="cdesc">${esc(b.en)}${by?" · "+by:""}</p></div>${badge}</div>
-    <div class="cmeta"><span>${n} ${unit}</span><span>≈ ${mins} min each</span><span><b>${doneN}</b>/${n} done</span>${drip&&n>vis?`<span class="ilk">${li("lock",13)} ${n-vis} locked</span>`:""}${b.asof?`<span>As of ${esc(((b.asof.match(/(January|February|March|April|May|June|July|August|September|October|November|December) \d{4}/)||[b.asof.slice(0,20)])[0]))}</span>`:""}</div>
+    const syl = drip && n>2 ? `<details class="syl"><summary>All ${n} part titles</summary><ol>${b.readings.map((r,i)=>`<li class="${i<vis?"open":"locked"}">${i<vis?`<a data-go="#/read/${r.id}">${esc(r.en||r.title)}</a>`:`${li("lock",14)} ${esc(r.en||r.title)}`}<small lang="sv"> · ${esc(r.title)}</small></li>`).join("")}</ol></details>` : "";
+    return `<section class="book course${all?" complete":""}"><div class="chead"><span class="cicon" aria-hidden="true">${all?li("check",22):bookIcon(b)}</span><div class="ctitle"><h3>${esc(b.en||b.title)}</h3><p class="cdesc"><span lang="sv">${esc(b.title)}</span>${by?" · "+by:""}</p></div>${all?`<span class="badge readb">${li("check",13)} Read</span>`:""}</div>
+    <div class="cmeta"><span><b>${readN} of ${n}</b> parts read</span><span class="cpct">${pctC}%</span></div>
     <div class="cbar" role="progressbar" aria-valuenow="${pctC}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pctC}%"></i></div>
-    ${nxt ? `<button class="cnext" data-go="#/read/${nxt.id}"><span class="nl"><small>${started?"Continue":"Next up"} · ${lab(nxt)}</small><b>${esc(nxt.title)}</b></span><span class="cbtn">${started?"Continue":"Start"} ›</span></button>` : `<p class="cdone">${li("check",16)} ${doneN===n?"Course complete":"All open parts done. Finish one to unlock more."}</p>`}
-    <details class="parts"><summary>All ${unit}<span>${shown.length} open${n>vis?` · ${n-vis} locked`:""}</span></summary>${b.about?`<p class="about">${esc(b.about)}</p>`:""}${b.asof?`<p class="about asof">${/^as of/i.test(b.asof)?esc(b.asof):`Up to date as of ${esc(b.asof)} · check the authority for changes.`}</p>`:""}${shown.map(rowHTML).join("")}${n>vis?`<p class="more">${li("lock",14)} ${n-vis} more part${n-vis>1?"s":""} ready: finish a part to unlock the next.</p>`:""}${syl}<p class="src">${srcTxt}</p></details></section>`; };
+    ${nxt ? `<button class="cnext" data-go="#/read/${nxt.id}"><span class="nl"><small>${started?"Continue":"Next"} · ${lab(nxt)}</small><b>${esc(nxt.en||nxt.title)}</b></span><span class="cbtn">${started?"Continue":"Start"} ›</span></button>` : all ? "" : `<p class="cdone">Finish a part to open the next one.</p>`}
+    <details class="parts"><summary>All parts<span>${n>vis?`${shown.length} open · ${n-vis} locked`:`${n} parts`}</span></summary>${b.about?`<p class="about">${esc(b.about)}</p>`:""}${b.asof?`<p class="about asof">${/^as of/i.test(b.asof)?esc(b.asof):`Up to date as of ${esc(b.asof)}.`}</p>`:""}${shown.map(rowHTML).join("")}${n>vis?`<p class="more">${li("lock",14)} Finish a part to open the next one.</p>`:""}${syl}<p class="src">${srcTxt}</p></details></section>`; };
   const bookHTML = (b, srcTxt) => courseHTML(b, srcTxt, dripped(b));
   const novelBooks = D.books.filter(b=>b.tab==="novels").map(b => courseHTML(b, `Adapted and simplified from the public-domain original. <a href="${esc(b.url)}" target="_blank" rel="noopener">Original text</a>`, false)).join("");
   const pdSrc = b => `Adapted into Swedish from the public-domain English original. <a href="${esc(b.url)}" target="_blank" rel="noopener">Source</a>`;
   const golfBooks = D.books.filter(b=>b.tab==="golf" && !b.golf).map(b => bookHTML(b, pdSrc(b))).join("");
-  const TCATS = [["Tax","Skatt · Tax"],["Law","Juridik · Law"],["Business","Företagande · Business"],["Investing","Investering · Investing"],["Finance","Ekonomi & bokföring · Finance & accounting"],["Forestry","Skogsbruk · Forestry"],["Engineering","Teknik · Engineering"],["Career","Karriär · Career"]];
-  const topicHTML = TCATS.map(([c,label],ci) => { const bs = D.books.filter(b=>b.tab==="topics" && b.cat===c); const parts=bs.reduce((t,b)=>t+b.readings.length,0), act=bs.some(b=>b.readings.some(r=>rp(r.id).max>=0||rp(r.id).done));
-    return `<details class="cat"${act||ci===0?" open":""}><summary><span class="cl">${label}</span><span class="cc">${bs.length} course${bs.length===1?"":"s"} · ${parts} parts${act?" · in progress":""}</span></summary>` + (bs.length ? `<div class="books">${bs.map(b => bookHTML(b, b.kind==="orig" ? `Original plain-language explainer written for Läsa. ${esc(b.note||"")} <a href="${esc(b.url)}" target="_blank" rel="noopener">Authority site</a>` : pdSrc(b))).join("")}</div>` : `<p class="soon">More readings coming soon.</p>`) + `</details>`; }).join("");
+  const TCATS = [["Tax","Tax"],["Law","Law"],["Business","Business"],["Investing","Investing"],["Finance","Finance & accounting"],["Forestry","Forestry"],["Engineering","Engineering"],["Career","Career"]];
+  const topicHTML = TCATS.map(([c,label],ci) => { const bs = D.books.filter(b=>b.tab==="topics" && b.cat===c); const parts=bs.reduce((t,b)=>t+b.readings.length,0), readC=bs.reduce((t,b)=>t+b.readings.filter(isRead).length,0), act=bs.some(b=>b.readings.some(r=>rp(r.id).max>=0||rp(r.id).done));
+    return `<details class="cat${parts&&readC===parts?" complete":""}"${act?" open":""}><summary><span class="cl">${label}</span><span class="cc">${parts&&readC===parts?`${li("check",14)} Read · `:""}${readC} of ${parts} parts read</span></summary>` + (bs.length ? `<div class="books">${bs.map(b => bookHTML(b, b.kind==="orig" ? `Original plain-language explainer written for Läsa. ${esc(b.note||"")} <a href="${esc(b.url)}" target="_blank" rel="noopener">Authority site</a>` : pdSrc(b))).join("")}</div>` : `<p class="soon">More readings coming soon.</p>`) + `</details>`; }).join("");
   const tab = ["novels","golf","topics","brain"].includes(S.tab) ? S.tab : "novels";
-  const tabs = [["novels","book","Novels","Novels"],["golf","flag","Golf & my stories","Golf"],["topics","cap","Learn topics","Topics"],["brain","brain","Hjärngympa","Hjärna"]];
+  const tabs = [["novels","book","Novels","Novels"],["golf","flag","Golf & my stories","Golf"],["topics","cap","Learn topics","Topics"],["brain","brain","Brain training","Brain"]];
   const tabBar = `<nav class="libtabs" role="tablist">${tabs.map(([k,i,l,sh])=>`<button role="tab" aria-selected="${tab===k}" aria-label="${l}" class="${tab===k?"on":""}" data-tab="${k}"><span>${li(i,17)}</span><em class="tl">${l}</em><em class="ts">${sh}</em></button>`).join("")}</nav>`;
-  const storiesHTML = `<h3 class="sec">Short stories · about 2 minutes</h3>
+  const storiesHTML = `<h3 class="sec">Short stories</h3>
   <div class="grid">${D.stories.map(s=>{ const n=s.sentences.length, p=Math.min(n, (S.progress[s.id]||0)); const mk=new Set(); s.sentences.forEach(x=>x.toks.forEach(t=>t.m&&mk.add(t.w)));
-    return `<button class="card story-card" data-go="#/story/${s.id}"><div class="emoji">${li("doc",22)}</div><h2>${esc(s.title)}</h2><p class="en">${esc(s.en)}</p>
-    <div class="meta"><span class="chip">${s.level}</span><span class="chip">${esc(s.topic)}</span><span class="chip">${s.words} words</span><span class="chip">${mk.size} from your list</span></div>
+    return `<button class="card story-card" data-go="#/story/${s.id}"><div class="emoji">${li("doc",22)}</div><h2>${esc(s.en)}</h2><p class="en" lang="sv">${esc(s.title)}</p>
+    <div class="meta"><span class="chip">${s.words} words</span><span class="chip">${shownPct(s.id, n, 'auto')}% read</span></div>
     <div class="bar"><i style="width:${shownPct(s.id, n, 'auto')}%"></i></div></button>`}).join("")}</div>`;
-  const tabBody = tab==="brain" ? brainHome() : tab==="novels" ? `<h3 class="sec">Novels · ${READINGS.length} daily readings</h3><div class="books">${novelBooks}</div><p class="soon">More public-domain novels will appear here after you finish these.</p>`
-    : tab==="golf" ? `<h3 class="sec">Golf & coaching · short readings for the PGA course</h3><section class="book golfbox"><details class="parts" open><summary>Coaching readings<span>${GOLF.length} short readings · ${GOLF.filter(r=>rp(r.id).done).length} done</span></summary>${GOLF.map(rowHTML).join("")}</details></section><h3 class="sec">Golf books · classics retold in Swedish</h3><div class="books">${golfBooks}</div>${storiesHTML}`
-    : `<p class="sub topicsub">Technical Swedish for tax, law, business, investing, finance and forestry. Each reading starts with a key-terms box.</p>${topicHTML}`;
+  const cnt = rs => `${rs.filter(isRead).length} of ${rs.length} parts read`;
+  const golfAll = GOLF.concat(D.books.filter(b=>b.tab==="golf" && !b.golf).flatMap(b=>b.readings));
+  const tabBody = tab==="brain" ? brainHome() : tab==="novels" ? `<h3 class="sec">Novels · ${cnt(READINGS)}</h3><div class="books">${novelBooks}</div>`
+    : tab==="golf" ? `<h3 class="sec">Golf · ${cnt(golfAll)}</h3><section class="book golfbox${GOLF.every(isRead)?" complete":""}"><details class="parts" open><summary>Coaching readings<span>${GOLF.filter(isRead).length} of ${GOLF.length} read</span></summary>${GOLF.map(rowHTML).join("")}</details></section><h3 class="sec">Golf books</h3><div class="books">${golfBooks}</div>${storiesHTML}`
+    : `<h3 class="sec">Topics · ${cnt(D.books.filter(b=>b.tab==="topics").flatMap(b=>b.readings))}</h3>${topicHTML}`;
   app.innerHTML = `<header class="top"><div class="wrap"><h1>Läsa · Swedish reader</h1><button class="iconbtn" data-go="#/progress" aria-label="Your level">${levelChip()}</button></div></header>
-  <div class="wrap lib"><div class="brand">God morgon, Dan</div><p class="sub">About 10 minutes of Swedish a day. Tap any word for its meaning; play any sentence aloud.</p>
-  <div class="homegrid${(due.length+fresh.length)?"":" one"}">${resumeCard}${(due.length+fresh.length)?`<div class="side"><button class="card slim" data-go="#/review"><span>${li("cards",20)}</span><span class="grow"><b>Today's cards</b><br><span class="note">${fresh.length} new · ${due.length} to review</span></span><span class="chip">Start</span></button></div>`:""}</div>
-  ${tabBar}<div id="tabbody">${tabBody}</div></div>`;
-  const hr = new Date().getHours(); $(".brand").textContent = hr<10?"God morgon, Dan":hr<18?"Hej, Dan":"God kväll, Dan";
+  <div class="wrap lib">${tabBar}${tabBanner(tab)}<div id="tabbody">${tabBody}</div></div>`;
 }
 
 /* ---------- reader ---------- */
@@ -392,19 +427,19 @@ function applySavedView(st){ const v = S.view[st.id]; if(!v) return; const en = 
   else en.forEach(i => { const l=$(`[data-tl="${i}"]`), b=$(`[data-tr="${i}"]`); if(l){ l.hidden=false; } if(b) b.classList.add("on"); }); }
 function renderReader(st, opts){
   player.story = st; const isR = st.kind==="reading";
-  if(isR && (!S.todayPick || S.todayPick.d!==today()) && st.r.day){ const tr=todaysReading(); if(tr && tr.id===st.id){ S.todayPick={d:today(), id:st.id}; save(); } }
   const bmHere = S.bm && S.bm.id===st.id ? Math.min(S.bm.i, st.sentences.length-1) : -1;
   const pr = isR ? rp(st.id).max+1 : (S.progress[st.id]||0);
   player.i = bmHere>=0 ? bmHere : (pr>0 && pr<st.sentences.length ? pr-1 : 0);
   const r = st.r, b = isR ? r.book : null;
-  const head = isR ? `<div class="story-head"><div class="lbl">${b.golf?"Golf & coaching":b.tab==="topics"?esc(b.cat)+" · "+esc(b.title)+" · Part "+r.n+" of "+b.readings.length:b.tab==="golf"?"Golf & coaching · "+esc(b.title):esc(b.title)+(r.day?" · Day "+r.day:"")}</div><h2>${esc(st.title)}</h2><p>${esc(st.en)} · ${st.words} words · ≈ ${estMin(st.words)} min</p>
+  noteLast(isR ? "reading" : "story", st.id);
+  const head = isR ? `<div class="story-head"><div class="lbl">${esc(b.golf?"Golf coaching":b.en||b.title)} · Part ${r.n} of ${b.readings.length}</div><h2>${esc(st.en)}</h2><p><span lang="sv">${esc(st.title)}</span> · ${estMin(st.words)} min</p>
     ${b.golf?`<p class="credit">Original Swedish text written for Läsa.</p>`:b.kind==="orig"?`<p class="credit">Original plain-language explainer written for Läsa. ${esc(b.note||"")} <a href="${esc(b.url)}" target="_blank" rel="noopener">Authority site</a>.</p>`:b.kind==="pden"?`<p class="credit">Adapted into Swedish from <i>${esc(b.en)}</i> by ${esc(b.author)}${b.life&&b.life!=="–"?" ("+esc(b.life)+")":""}, ${esc(b.year)}. Public domain. <a href="${esc(b.url)}" target="_blank" rel="noopener">Original text</a>.</p>`:`<p class="credit">Adapted and simplified from <i>${esc(b.title)}</i> by ${esc(b.author)} (${esc(b.life)}), ${esc(b.year)}. Public domain. <a href="${esc(b.url)}" target="_blank" rel="noopener">Original on Projekt Runeberg</a>.</p>`}
     ${b.asof?`<p class="credit asof">${/^as of/i.test(b.asof)?esc(b.asof).replace(/\.\.$/,'.'):`Rules as of ${esc(b.asof)}. Amounts and rules change, so always check the authority's website.`}</p>`:""}
     ${(()=>{ const pv=b.readings[b.readings.indexOf(r)-1]; return pv&&pv.terms&&pv.terms.length&&b.tab==="topics" ? `<details class="terms recap"><summary>Recap · key terms from Part ${pv.n}</summary><dl>${pv.terms.slice(0,8).map(t=>`<div><dt>${esc(t[0])}</dt><dd>${esc(t[1])}</dd></div>`).join("")}</dl></details>` : ""; })()}
     ${r.terms&&r.terms.length?`<details class="terms" open><summary>Key terms · ${r.terms.length}</summary><dl>${r.terms.map(t=>`<div><dt>${esc(t[0])}</dt><dd>${esc(t[1])}</dd></div>`).join("")}</dl></details>`:""}</div>`
-    : `<div class="story-head"><h2>${esc(st.title)}</h2><p>${esc(st.en)} · ${st.level} · ${st.words} words</p>`;
+    : `<div class="story-head"><div class="lbl">Short story</div><h2>${esc(st.en)}</h2><p><span lang="sv">${esc(st.title)}</span> · ${estMin(st.words)} min</p>`;
   const verBar = isR ? `<div class="wrap vstick"><span class="seg" id="ver">${[["s","Simpler"],["auto","My level · "+LEVELS[lvl()].code],["h","Harder"]].map(([k,l])=>`<button class="${st.mode===k?"on":""}" data-v="${k}">${l}</button>`).join("")}</span></div>` : "";
-  app.innerHTML = `<header class="top"><div class="wrap"><button class="iconbtn" data-go="#/" aria-label="Back">‹ Back</button><h1>${esc(st.title)}</h1>
+  app.innerHTML = `<header class="top"><div class="wrap"><button class="iconbtn" data-go="#/" aria-label="Back">‹ Back</button><h1>${esc(st.en||st.title)}</h1>
    <button class="iconbtn" id="fsm" aria-label="Smaller text">A−</button><button class="iconbtn" id="fsp" aria-label="Larger text">A+</button><button class="iconbtn" id="allen" aria-label="Show all English">EN</button></div>${verBar}</header>
   <div class="wrap">${head}
   <div class="legend"><span>Tap any word</span><span class="mk">on your list</span><span class="sv">saved</span><span><b class="trb" style="margin:0">EN</b> = sentence in English</span><span id="enpct"></span></div></div>
@@ -477,7 +512,7 @@ function checkHTML(st){
     <div class="opts">${opts.map(o=>`<button class="opt${picked!=null?(o===q.a?" right":o===picked?" wrong":""):""}" data-o="${esc(o)}" ${picked!=null?"disabled":""}>${esc(o)}</button>`).join("")}</div>
     <div class="ans"${picked==null?" hidden":""}>${picked===q.a?"Rätt!":"Rätt svar: <b>"+esc(q.a)+"</b>"}</div></div>`; }).join("")}
   <div class="check-sum" id="csum"></div>
-  ${(()=>{ const i=READINGS.indexOf(r); const nx = i>=0 ? READINGS[i+1] : null; if(i<0){ const bk=r.book, j=bk.readings.indexOf(r), np=bk.readings[j+1]; if(np && (bk.tab==='topics'||bk.tab==='golf')) return `<button class="btn primary" data-go="#/read/${np.id}">Next: Part ${np.n} · ${esc(np.title)} ›</button>`; } return nx ? `<button class="btn primary" data-go="#/read/${nx.id}">Next: Day ${nx.day} · ${esc(nx.title)} ›</button>` : `<button class="btn" data-go="#/">Back to the library</button>`; })()}</section>`;
+  ${(()=>{ const i=READINGS.indexOf(r); const nx = i>=0 ? READINGS[i+1] : null; if(i<0){ const bk=r.book, j=bk.readings.indexOf(r), np=bk.readings[j+1]; if(np && (bk.tab==='topics'||bk.tab==='golf')) return `<button class="btn primary" data-go="#/read/${np.id}">Next: Part ${np.n} · ${esc(np.en||np.title)} ›</button>`; } return nx ? `<button class="btn primary" data-go="#/read/${nx.id}">Next: Part ${nx.n} of ${nx.book.readings.length} · ${esc(nx.en||nx.title)} ›</button>` : `<button class="btn" data-go="#/">Back to the library</button>`; })()}</section>`;
 }
 function bindCheck(st){
   const box = $("#check"); if(!box) return; const r = st.r, p = rp(r.id);
@@ -573,22 +608,12 @@ function openPractice(i){
 let vtab = "saved", vq = "";
 function statusOf(x){ const r=S.srs[keyOf(x)]; if(!r) return "new"; if(r.due<=today()&&r.last!==today()) return "due today"; return "next "+fmtDate(r.due); }
 function renderVocab(){
-  const {due, fresh} = sessionItems(), up = upcoming(), mx = Math.max(1,...up.map(d=>d.n));
-  const learned = Object.values(S.srs).filter(r=>r.box>=2).length;
   const list = vtab==="saved" ? S.saved : masterAll.filter(x=>x.kind===(vtab==="words"?"word":"phrase") && !isRemoved(x.sv));
   const fl = list.filter(x => !vq || (x.sv+" "+x.en).toLowerCase().includes(vq.toLowerCase()));
   app.innerHTML = `<header class="top"><div class="wrap"><h1>Vocabulary</h1></div></header><div class="wrap" style="padding-bottom:110px">
-  <div class="section"><h3>Today</h3><div class="card"><div class="today"><div class="stat"><b>${fresh.length}</b><span>new</span></div><div class="stat"><b>${due.length}</b><span>to review</span></div><div class="stat"><b>${learned}</b><span>learned</span></div></div>
-   <div style="margin-top:14px">${(due.length+fresh.length)?`<button class="btn primary" data-go="#/review" style="width:100%;justify-content:center">Start today's cards</button>`:`<div class="empty" style="padding:8px">All done for today.<br>New cards arrive tomorrow.</div>`}</div>
-   <p class="note" style="margin:12px 0 0">Each day brings ${S.settings.newPerDay} new cards. Cards you miss come back in 3 days, not tomorrow. Cards you know come back in 1 week, then 2 weeks, then a month. Nothing repeats on the same day.</p></div></div>
-  <div class="section"><h3>Coming up</h3><div class="card"><div class="week">${up.map(d=>`<div><i style="height:${Math.max(3,Math.round(46*d.n/mx))}px"></i>${d.n}<br>${new Date(d.d+"T12:00").toLocaleDateString(undefined,{weekday:"short"})}</div>`).join("")}</div></div></div>
-  <div class="section"><h3>Settings</h3><div class="card"><div class="row" style="align-items:center;justify-content:space-between"><span>New cards per day</span><span class="seg" id="npd">${[5,10,15,20].map(n=>`<button class="${S.settings.newPerDay===n?"on":""}" data-n="${n}">${n}</button>`).join("")}</span></div>
-   <div class="row" style="align-items:center;justify-content:space-between;margin-top:12px"><span>Cards from</span><span class="seg" id="pool">${[["all","Both"],["list","My list"],["saved","Saved"]].map(([k,l])=>`<button class="${S.settings.pool===k?"on":""}" data-p="${k}">${l}</button>`).join("")}</span></div></div></div>
-  <div class="section"><h3>Words</h3><span class="seg" id="vt">${[["saved","Saved ("+S.saved.length+")"],["words","My list ("+D.master.words.filter(w=>!isRemoved(w.sv)).length+")"],["phrases","Phrases ("+D.master.phrases.filter(w=>!isRemoved(w.sv)).length+")"]].map(([k,l])=>`<button class="${vtab===k?"on":""}" data-t="${k}">${l}</button>`).join("")}</span>
+  <div class="section"><span class="seg" id="vt">${[["saved","Saved ("+S.saved.length+")"],["words","My list ("+D.master.words.filter(w=>!isRemoved(w.sv)).length+")"],["phrases","Phrases ("+D.master.phrases.filter(w=>!isRemoved(w.sv)).length+")"]].map(([k,l])=>`<button class="${vtab===k?"on":""}" data-t="${k}">${l}</button>`).join("")}</span>
    <input class="search" id="vq" placeholder="Search Swedish or English" value="${esc(vq)}">
    <div class="list">${fl.length? fl.map((x,j)=>`<div class="item"><div class="t"><b>${esc(x.sv)}</b><small>${esc(x.en)}${cleanNote(x.notes)?" · "+esc(cleanNote(x.notes)):""}</small></div><span class="due">${statusOf(x)}</span><button class="iconbtn" data-vs="${j}" aria-label="Hear">${li("vol",20)}</button>${vtab==="saved"?`<button class="iconbtn" data-del="${j}" aria-label="Remove">${li("x",20)}</button>`:""}</div>`).join("") : `<div class="empty">${vtab==="saved"?"No saved words yet.<br>Tap a word in a story, then tap Save word.":"Nothing matches."}</div>`}</div></div></div>`;
-  $("#npd").onclick = e => { const b=e.target.closest("[data-n]"); if(b){ S.settings.newPerDay=+b.dataset.n; save(); renderVocab(); } };
-  $("#pool").onclick = e => { const b=e.target.closest("[data-p]"); if(b){ S.settings.pool=b.dataset.p; save(); renderVocab(); } };
   $("#vt").onclick = e => { const b=e.target.closest("[data-t]"); if(b){ vtab=b.dataset.t; renderVocab(); } };
   $("#vq").oninput = e => { vq = e.target.value; const pos=e.target.selectionStart; renderVocab(); const q=$("#vq"); q.focus(); q.setSelectionRange(pos,pos); };
   app.querySelector(".list").onclick = e => { const s=e.target.closest("[data-vs]"), d=e.target.closest("[data-del]");
@@ -600,9 +625,9 @@ function renderReview(){
   const {due, fresh} = sessionItems(); const q = due.map(x=>({x,isNew:false})).concat(fresh.map(x=>({x,isNew:true})));
   let pos = 0, right = 0, wrong = 0; const total = q.length;
   const draw = () => {
-    if(pos >= total){ const up=upcoming().find(d=>d.n); app.innerHTML = `<header class="top"><div class="wrap"><button class="iconbtn" data-go="#/vocab">‹ Done</button><h1>Today's cards</h1></div></header><div class="wrap"><div class="card empty" style="margin-top:24px"><b style="font-size:20px;color:var(--ink)">Bra jobbat!</b><br>${total?`${right} known · ${wrong} coming back in 3 days`:"Nothing due right now."}<br>${up?`Next cards: ${up.n} ${fmtDate(up.d)}.`:""}<div style="margin-top:16px"><button class="btn primary" data-go="#/">Read a story</button></div></div></div>`; return; }
+    if(pos >= total){ const up=upcoming().find(d=>d.n); app.innerHTML = `<header class="top"><div class="wrap"><button class="iconbtn" data-go="#/progress">‹ Done</button><h1>Today's cards</h1></div></header><div class="wrap"><div class="card empty" style="margin-top:24px"><b style="font-size:20px;color:var(--ink)">Bra jobbat!</b><br>${total?`${right} known · ${wrong} coming back in 3 days`:"Nothing due right now."}<br>${up?`Next cards: ${up.n} ${fmtDate(up.d)}.`:""}<div style="margin-top:16px"><button class="btn primary" data-go="#/">Read a story</button></div></div></div>`; return; }
     const {x, isNew} = q[pos]; const r = S.srs[keyOf(x)]||{box:0};
-    app.innerHTML = `<header class="top"><div class="wrap"><button class="iconbtn" data-go="#/vocab">‹ Back</button><h1>Today's cards</h1></div></header>
+    app.innerHTML = `<header class="top"><div class="wrap"><button class="iconbtn" data-go="#/progress">‹ Back</button><h1>Today's cards</h1></div></header>
     <div class="wrap fc-wrap"><div class="fc-top"><span>${pos+1} of ${total}</span><span>${isNew?"New":"Review"} · ${x.src==="saved"?"saved by you":"your list"}</span></div>
     <div class="bar" style="margin:0 0 14px"><i style="width:${Math.round(100*pos/total)}%"></i></div>
     <div class="card flash" id="fl"><span class="kind">${x.kind||"word"}</span><button class="iconbtn say" id="say" aria-label="Hear">${li("vol",20)}</button><div class="sv">${esc(x.sv)}</div><div class="hint" id="hint">Tap to see the English</div><div id="ans" hidden><div class="ans">${esc(x.en)}</div>${cleanNote(x.notes)?`<div class="notes">${esc(cleanNote(x.notes))}</div>`:""}${x.ctx&&x.ctx!==x.sv?`<div class="notes">“${esc(x.ctx)}”</div>`:""}</div></div>
@@ -821,7 +846,7 @@ function shTrendHTML(){
   const due = shDue().length;
   return `<p style="margin-top:0"><b>${shStreak()}</b>-day streak · best sentence <b>${S.shadow.best||0}%</b> · ${due} weak sentence${due===1?"":"s"} due</p>
    <p class="trend" aria-label="Daily average score">${days.map(d=>bars[Math.min(7,Math.floor(avg(d)/12.5))]).join("")}</p>
-   <table class="shtab"><tr><th>Day</th><th>Sentences</th><th>Average</th><th>Best</th></tr>${days.slice(-7).reverse().map(d=>`<tr><td>${d.slice(5)}</td><td>${S.shadow.hist[d].n}</td><td>${avg(d)}%</td><td>${S.shadow.hist[d].best}%</td></tr>`).join("")}</table>`;
+   <table class="shtab"><tr><th>Date</th><th>Sentences</th><th>Average</th><th>Best</th></tr>${days.slice(-7).reverse().map(d=>`<tr><td>${d.slice(5)}</td><td>${S.shadow.hist[d].n}</td><td>${avg(d)}%</td><td>${S.shadow.hist[d].best}%</td></tr>`).join("")}</table>`;
 }
 async function shModelCard(){
   const box = $("#shmodel"); if(!box) return;
@@ -838,24 +863,32 @@ function renderProgress(){
   const st = weekStats(from, addDays(today(),1));
   if(pendingNote){ pendingNote.seen = 1; const h=A.hist[A.hist.length-1]; if(h) h.seen=1; save(); }
   const last = A.hist[A.hist.length-1];
-  const doneN = READINGS.filter(r=>rp(r.id).done).length;
-  const allR = D.books.flatMap(b=>b.readings), doneAll = allR.filter(r=>rp(r.id).done).length, coursesOn = D.books.filter(b=>b.readings.some(r=>rp(r.id).max>=0||rp(r.id).done)).length;
+  const allR = D.books.flatMap(b=>b.readings), readAll = allR.filter(isRead).length;
+  const {due, fresh} = sessionItems(), up = upcoming(), mx = Math.max(1,...up.map(d=>d.n)), learned = Object.values(S.srs).filter(r=>r.box>=2).length;
+  const on = D.books.filter(b=>b.readings.some(r=>rp(r.id).max>=0||rp(r.id).done));
   app.innerHTML = `<header class="top"><div class="wrap"><h1>Progress</h1></div></header><div class="wrap" style="padding-bottom:110px">
-  <div class="section ovw"><h3>Overview</h3><div class="card"><div class="today"><div class="stat"><b>${doneAll}</b><span>readings done</span></div><div class="stat"><b>${coursesOn}</b><span>books & courses started</span></div><div class="stat"><b>${S.saved.length}</b><span>saved words</span></div><div class="stat"><b>${LEVELS[L].code}</b><span>your level</span></div></div><div class="jump"><a data-jump="rd">Reading</a><a data-jump="lvl">Level</a><a data-jump="wk">This week</a><a data-jump="sh">Shadowing</a><a data-jump="ws">Worksheets</a><a data-jump="off">Offline</a></div></div></div>
-  ${(()=>{ const bmR = S.bm && (S.bm.kind==="reading" ? RMAP[S.bm.id] : D.stories.find(x=>x.id===S.bm.id)); const on = D.books.filter(b=>b.readings.some(r=>rp(r.id).max>=0||rp(r.id).done)); if(!bmR && !on.length) return "";
-    return `<div class="section" id="sec-rd"><h3>Reading</h3><div class="card">${bmR?`<button class="cnext" data-go="${S.bm.kind==="reading"?"#/read/":"#/story/"}${S.bm.id}"><span class="nl"><small>Bookmark · sentence ${(S.bm.i||0)+1}</small><b>${esc(bmR.title)}</b></span><span class="cbtn">Continue ›</span></button>`:""}${on.map(b=>{ const n=b.readings.length, d=b.readings.filter(r=>rp(r.id).done).length; return `<div class="pcourse"><span class="pct">${esc(b.title)}</span><span class="pcn">${d}/${n}</span><div class="cbar"><i style="width:${Math.round(100*d/n)}%"></i></div></div>`; }).join("")}</div></div>`; })()}
+  <div class="section ovw"><div class="card"><div class="today"><div class="stat"><b>${readAll}<small> of ${allR.length}</small></b><span>parts read</span></div><div class="stat"><b>${S.saved.length}</b><span>saved words</span></div><div class="stat"><b>${LEVELS[L].code}</b><span>your level</span></div></div><div class="jump"><a data-jump="cards">Cards</a><a data-jump="rd">Reading</a><a data-jump="lvl">Level</a><a data-jump="ws">Worksheets</a></div></div></div>
+  <div class="section" id="sec-cards"><h3>Today's cards</h3><div class="card"><div class="today"><div class="stat"><b>${fresh.length}</b><span>new</span></div><div class="stat"><b>${due.length}</b><span>to review</span></div><div class="stat"><b>${learned}</b><span>learned</span></div></div>
+   <div style="margin-top:14px">${(due.length+fresh.length)?`<button class="btn primary" data-go="#/review" style="width:100%;justify-content:center">Start today's cards</button>`:`<div class="empty" style="padding:8px">All done for today. New cards arrive tomorrow.</div>`}</div>
+   ${up.some(d=>d.n)?`<div class="week" aria-label="Cards due in the next 7 days">${up.map(d=>`<div><i style="height:${Math.max(3,Math.round(46*d.n/mx))}px"></i>${d.n}<br>${new Date(d.d+"T12:00").toLocaleDateString(undefined,{weekday:"short"})}</div>`).join("")}</div>`:""}
+   <details class="cset"><summary>Card settings</summary><div class="row" style="align-items:center;justify-content:space-between;margin-top:10px"><span>New cards per day</span><span class="seg" id="npd">${[10,25,40].map(n=>`<button class="${S.settings.newPerDay===n?"on":""}" data-n="${n}">${n}</button>`).join("")}</span></div>
+   <div class="row" style="align-items:center;justify-content:space-between;margin-top:12px"><span>Cards from</span><span class="seg" id="pool">${[["all","Both"],["list","My list"],["saved","Saved"]].map(([k,l])=>`<button class="${S.settings.pool===k?"on":""}" data-p="${k}">${l}</button>`).join("")}</span></div>
+   <p class="note" style="margin:12px 0 0">Missed cards come back in 3 days. Known cards come back in 1 week, 2 weeks, then a month.</p></details></div></div>
+  <div class="section" id="sec-rd"><h3>Reading</h3><div class="card">${on.length ? on.map(b=>{ const n=b.readings.length, d=b.readings.filter(isRead).length, all=d===n; return `<div class="pcourse${all?" complete":""}"><span class="pct">${all?li("check",14)+" ":""}${esc(b.en||b.title)}</span><span class="pcn">${all?"Read":`${d} of ${n}`}</span><div class="cbar"><i style="width:${Math.round(100*d/n)}%"></i></div></div>`; }).join("") : `<p class="note" style="margin:0">Nothing started yet. Open any part on the Novels, Golf or Topics tab.</p>`}</div></div>
   <div class="section" id="sec-lvl"><h3>Your level</h3><div class="card"><div class="ladder">${[1,2,3,4].map(k=>`<div class="${k===L?"on":""}"><b>${LEVELS[k].code}</b><span>${LEVELS[k].name}</span></div>`).join("")}</div>
    <p><b>${LEVELS[L].name} · ${LEVELS[L].code}:</b> ${LEVELS[L].desc}.</p>
    <p class="note">${last ? esc(last.why) : "You start at Level 1, the simpler version of each passage."} ${nextCheck()}</p>
-   <p class="note">How it works: once a week Läsa looks at your reading speed and how many words you saved or looked up per 100 words. Fast reading with few saved words moves you up one level; slow reading or many saved words moves you down one. It never moves more than one level a week. You can always switch a passage to Simpler or Harder yourself.</p></div></div>
+   <details class="cset"><summary>How levels work</summary><p class="note">Once a week Läsa looks at your reading speed and how many words you saved or looked up. Fast reading with few saved words moves you up one level; slow reading or many saved words moves you down one. You can always switch a passage to Simpler or Harder yourself.</p></details></div></div>
   <div class="section" id="sec-wk"><h3>This week so far</h3><div class="card"><div class="today"><div class="stat"><b>${Math.round(st.wpm)||"–"}</b><span>words / min</span></div><div class="stat"><b>${st.words}</b><span>words read</span></div><div class="stat"><b>${Math.round(st.min)}</b><span>minutes</span></div><div class="stat"><b>${st.saves}</b><span>saved</span></div></div>
-   <p class="note" style="margin:12px 0 0">${doneN} of ${READINGS.length} daily readings finished. Reading time only counts while a reading is open on screen and you're active (it pauses when you switch away).</p></div></div>
+</div></div>
   <div class="section"><h3>Weekly notes</h3>${A.hist.length ? A.hist.slice().reverse().map(noteHTML).join("") : `<div class="card empty">Your first weekly note arrives 7 days after you start reading.</div>`}</div>
   <div class="section" id="sec-sh"><h3>Shadowing</h3><div class="card">${shTrendHTML()}<div id="shmodel" style="margin-top:10px"></div></div></div>
-  <div class="section" id="sec-ws"><h3>Worksheets</h3><div class="card"><p class="note" style="margin-top:0">A new set of 5 printable writing worksheets every week, made from what you have read and saved.</p><button class="btn" data-go="#/ws">${li("print",16)} This week's worksheets</button></div></div>
-  <div class="section" id="sec-off"><h3>Offline</h3><div class="card"><p class="note" style="margin-top:0">When Läsa is opened from a web address (for example on your home screen), the app and every clip you play are kept for offline use. You can also save all audio now.</p>
+  <div class="section" id="sec-ws"><h3>Worksheets</h3><div class="card"><p class="note" style="margin-top:0">5 printable worksheets each week, made from what you read and saved.</p><button class="btn" data-go="#/ws">${li("print",16)} This week's worksheets</button></div></div>
+  <div class="section" id="sec-off"><h3>Offline</h3><div class="card"><p class="note" style="margin-top:0">Clips you play are kept for offline use. Save all audio now to read anywhere.</p>
    <button class="btn" id="offl">${li("down",16)} Save all audio for offline</button><p class="note" id="offm"></p></div></div></div>`;
   $("#offl").onclick = saveOffline;
+  $("#npd").onclick = e => { const b=e.target.closest("[data-n]"); if(b){ S.settings.newPerDay=+b.dataset.n; save(); renderProgress(); $("#sec-cards details").open = true; } };
+  $("#pool").onclick = e => { const b=e.target.closest("[data-p]"); if(b){ S.settings.pool=b.dataset.p; save(); renderProgress(); $("#sec-cards details").open = true; } };
   shModelCard();
 }
 async function saveOffline(){
@@ -885,51 +918,55 @@ if(!B.drills || typeof B.drills!=="object") B.drills = {};
 if(!Array.isArray(B.days)) B.days = [];
 const bsave = () => { try { localStorage.setItem(BKEY, JSON.stringify(B)); } catch(e) {} };
 const bd = id => (B.drills[id] = Object.assign({level:1, best:{}, plays:0, last:null, hist:[]}, B.drills[id]||{}));
-const T = (sv, en) => `<span class="tt"><span class="tsv">${sv}</span><span class="ten" lang="en">${en}</span></span>`;
+/* English first, Swedish smaller beneath */
+const T = (sv, en) => `<span class="tt"><span class="ten">${en}</span><span class="tsv" lang="sv">${sv}</span></span>`;
 let bTimers = [];
 const bT = (f, ms) => { const t = setTimeout(f, ms); bTimers.push(t); return t; };
 function brainStop(){ bTimers.forEach(clearTimeout); bTimers = []; }
 const shuffle = a => { a = a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
-const shortEn = g => String(g||"").split(/\s\/\s|;|,|\(/)[0].trim();
 function bStreak(){ const set = new Set(B.days); let d = today(), n = 0; if(!set.has(d)) d = addDays(d,-1); while(set.has(d)){ n++; d = addDays(d,-1); } return n; }
 function bBestStreak(){ const ds = [...new Set(B.days)].sort(); let best = 0, cur = 0, prev = null; ds.forEach(d => { cur = (prev && addDays(prev,1)===d) ? cur+1 : 1; best = Math.max(best,cur); prev = d; }); return best; }
 
 let _bpool = null;
+/* Drills use ONLY DT's own list: the master word list (words.json) plus his saved words, minus "Knew it" removed ones. */
+const dispEn = g => { let t = String(g||"").split(";")[0].replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").trim();
+  const alts = t.split(/\s*\/\s*/).map(x => x.trim()).filter(Boolean); if(!alts.length) return "";
+  let o = alts.slice(0,2).join(" / "); if(o.length > 28) o = alts[0]; return o; };
 function brainPool(){
   if(_bpool) return _bpool;
   const m = new Map();
-  const add = (sv, en, a, src) => { const w = String(sv||"").toLowerCase().trim(); if(!/^[a-zåäöé]{2,14}$/.test(w) || m.has(w) || isRemoved(w)) return;
-    const lx = D.lex[w] || []; const g = shortEn(en || lx[0]); if(!g || /no gloss/i.test(g) || g.length > 26) return; m.set(w, {sv:w, en:g, a:a || lx[1] || "", src}); };
-  S.saved.forEach(x => { if(x.kind !== "sentence") add(x.sv, x.en, null, "saved"); });
+  const add = (sv, en, a, src) => { const w = String(sv||"").toLowerCase().trim(); if(!/^[a-zåäöé][a-zåäöé -]{0,17}$/.test(w) || m.has(w) || isRemoved(w)) return;
+    const lx = D.lex[w] || []; const g = dispEn(en || lx[0]); if(!g || /no gloss/i.test(g)) return; m.set(w, {sv:w, en:g, a:a || lx[1] || "", src}); };
   masterAll.forEach(x => { if(x.kind === "word") add(x.sv, x.en, x.a, "list"); });
-  if(m.size < 80){ Object.values(RMAP).filter(r => S.rp[r.id] && S.rp[r.id].max >= 0).forEach(r => r.sents.forEach(s => String((s[0]||s.s||{}).sv||"").split(/[^a-zåäöéA-ZÅÄÖÉ]+/).forEach(w => { const k = w.toLowerCase(); if(k.length >= 4 && D.lex[k] && D.lex[k][1]) add(k, null, null, "read"); }))); }
+  S.saved.forEach(x => { if(x.kind === "word") add(x.sv, x.en, null, "saved"); });
   _bpool = [...m.values()];
   return _bpool;
 }
-const NUMS = ["noll","ett","två","tre","fyra","fem","sex","sju","åtta","nio"];
+/* pick n words with different Swedish and different English, so no two cards or options look the same */
+const bpick = (n, pool) => { const out = [], ses = new Set(), ens = new Set(); for(const w of shuffle(pool || brainPool())){ if(out.length >= n) break; const e = w.en.toLowerCase(); if(ses.has(w.sv) || ens.has(e)) continue; ses.add(w.sv); ens.add(e); out.push(w); } return out; };
+const bget = w => brainPool().find(x => x.sv === w) || {sv:w, en:"", a:(D.lex[w]||[])[1]||""};
+const BMIN = 3;
+const bfew = (c, need) => { c.stage.innerHTML = `<div class="card bstart"><p>${T(`Din ordlista har för få ord för den här övningen än (${brainPool().length} ord, minst ${need} behövs). Spara fler ord när du läser, så kan du spela.`, `Your word list has too few words for this drill yet (${brainPool().length} words, at least ${need} needed). Save more words while you read, then you can play.`)}</p><button class="btn" data-go="#/">${T("Alla övningar","All drills")}</button></div>`; };
+/* odd one out: groups made only from words in DT's list (a word sits in one group only) */
 const BCATS = [
-  ["färger","colours","röd blå grön gul svart vit grå brun rosa"],
-  ["veckodagar","days of the week","måndag tisdag onsdag torsdag fredag lördag söndag"],
-  ["månader","months","januari februari mars april maj juni juli augusti september oktober november december"],
-  ["familj","family","mamma pappa bror syster mormor farfar dotter son kusin"],
-  ["mat och dryck","food and drink","bröd ost mjölk kaffe smör ägg fisk kött soppa te socker potatis"],
-  ["kroppen","the body","huvud hand fot arm öga näsa mun hjärta rygg"],
-  ["djur","animals","hund katt häst ko fågel älg räv björn varg"],
-  ["hemma","at home","kök rum dörr fönster bord stol säng golv tak"],
-  ["golf","golf","boll klubba green bunker tee putt sving"],
-  ["väder","weather","regn snö sol vind moln storm"],
-  ["pengar och skatt","money and tax","skatt lön pris kostnad avgift moms bank konto"],
-  ["naturen","nature","skog sjö berg träd hav"]
-].map(([sv,en,ws]) => ({sv, en, words: ws.split(" ").filter(w => D.lex[w])}));
-const bword = w => { const lx = D.lex[w] || []; return {sv:w, en:shortEn(lx[0]), a:lx[1]||""}; };
+  ["golf","golf","klubba grepp uppställning sving bana hål slag utslag inspel putta chippa ruff flagga tränare elev övning lektion uppvärmning sikta avstånd riktning"],
+  ["kroppen","the body","axlar knä höft handled halsen"],
+  ["kläder","clothes","kappa stövlar mössa handske"],
+  ["känslor","feelings","rädd glad ledsen orolig nyfiken lycklig"],
+  ["verb i grundform","verbs (infinitive)","göra vara kunna vilja veta ge hitta skicka sitta behöva gilla ställa lägga visa förklara bestämma begå leta passa beställa betala berätta besöka tjäna märka stå"],
+  ["ord för tid","time words","alltid aldrig redan ännu tidigare förut någonsin"],
+  ["verb i dåtid","verbs (past tense)","stod fortsatte trodde hamnade gick fick såg"],
+  ["sjukdom och värk","illness and pain","förkylning värk huvudvärk"]
+].map(([sv,en,ws]) => ({sv, en, all: ws.split(" ")}));
+const bcats = () => { const ok = new Set(brainPool().map(w => w.sv)); return BCATS.map(x => Object.assign({}, x, {words: x.all.filter(w => ok.has(w))})); };
 const say = (x) => { if(x) play(x.a || null, x.sv); };
 
 /* ---------- drills ---------- */
 const DRILLS = [
  {id:"par", icon:"grid", sv:"Minnespar", en:"Memory pairs", dsv:"Vänd två kort. Hitta svenska ordet och dess betydelse.", den:"Turn two cards. Find the Swedish word and its meaning.",
-  run(c){ const np = [6,8,10][c.lv-1], ws = shuffle(brainPool()).slice(0,np);
+  run(c){ const ws = bpick([6,8,10][c.lv-1]), np = ws.length; if(np < BMIN) return bfew(c, BMIN);
     const cards = shuffle(ws.flatMap((w,i) => [{k:i, t:w.sv, sv:1, w}, {k:i, t:w.en, sv:0, w}]));
-    c.stage.innerHTML = `<p class="bq">${T("Hitta paren.","Find the pairs.")}</p><div class="pgrid n${np}">${cards.map((x,i)=>`<button class="pcard" data-i="${i}" aria-label="Kort ${i+1}"><span>${esc(x.t)}</span></button>`).join("")}</div>`;
+    c.stage.innerHTML = `<p class="bq">${T("Hitta paren.","Find the pairs.")}</p><div class="pgrid n${np}">${cards.map((x,i)=>`<button class="pcard" data-i="${i}" aria-label="Card ${i+1}"><span>${esc(x.t)}</span></button>`).join("")}</div>`;
     let open = [], moves = 0, found = 0, lock = false;
     c.stage.querySelectorAll(".pcard").forEach(b => b.onclick = () => { const i = +b.dataset.i, x = cards[i]; if(lock || b.classList.contains("up") || b.classList.contains("ok")) return;
       b.classList.add("up"); if(x.sv) say(x.w); open.push([b,x]);
@@ -938,28 +975,29 @@ const DRILLS = [
           if(found === np) bT(() => c.end({correct:np, total:moves, acc:Math.min(1, np*1.6/moves)}), 700); }
         else { lock = true; c.fb("Inte ett par. Försök igen.", "Not a pair. Try again.", 0); bT(() => { b1.classList.remove("up"); b2.classList.remove("up"); lock = false; }, 900); } } });
     c.prog(0, np); }},
- {id:"siffror", icon:"hash", sv:"Sifferminne", en:"Number memory", dsv:"Lyssna på talen på svenska och tryck dem i samma ordning.", den:"Listen to the numbers in Swedish and tap them in the same order.",
-  run(c){ let len = [3,4,5][c.lv-1], trial = 0, pass = 0, strikes = 0; const maxT = 8, pace = [1200,1000,850][c.lv-1];
-    const next = () => { if(strikes >= 2 || trial >= maxT) return c.end({correct:pass, total:trial, acc:trial?pass/trial:0, extra:`Längsta rad: ${len-1+(strikes<2?1:0)}`});
-      trial++; c.prog(trial-1, maxT); const seq = Array.from({length:len}, () => Math.floor(Math.random()*10)); let k = 0;
-      c.stage.innerHTML = `<p class="bq">${T(`Lyssna: ${len} tal`, `Listen: ${len} numbers`)}</p><div class="bshow" id="bshow">…</div>`;
-      const step = () => { if(k >= seq.length){ $("#bshow").textContent = ""; return bT(ask, 300); } const n = NUMS[seq[k]], x = bword(n); $("#bshow").textContent = c.lv === 3 ? "•" : n; say(x); k++; bT(() => { $("#bshow").textContent = ""; bT(step, 200); }, pace); };
+ {id:"siffror", icon:"hash", sv:"Ordkedja", en:"Word chain", dsv:"Lyssna på orden från din lista och tryck dem i samma ordning.", den:"Listen to the words from your list and tap them in the same order.",
+  run(c){ const keys = bpick([6,8,10][c.lv-1]); if(keys.length < 4) return bfew(c, 4);
+    let len = [3,4,5][c.lv-1], trial = 0, pass = 0, strikes = 0; const maxT = 8, pace = [1300,1100,950][c.lv-1];
+    const next = () => { if(strikes >= 2 || trial >= maxT) return c.end({correct:pass, total:trial, acc:trial?pass/trial:0, extra:`Longest chain: ${len-1+(strikes<2?1:0)} words`});
+      trial++; c.prog(trial-1, maxT); const seq = Array.from({length:len}, () => Math.floor(Math.random()*keys.length)); let k = 0;
+      c.stage.innerHTML = `<p class="bq">${T(`Lyssna: ${len} ord`, `Listen: ${len} words`)}</p><div class="bshow" id="bshow">…</div>`;
+      const step = () => { if(k >= seq.length){ $("#bshow").textContent = ""; return bT(ask, 300); } const x = keys[seq[k]]; $("#bshow").textContent = c.lv === 3 ? "•" : x.sv; say(x); k++; bT(() => { $("#bshow").textContent = ""; bT(step, 200); }, pace); };
       bT(step, 600);
       const ask = () => { const got = [];
-        c.stage.innerHTML = `<p class="bq">${T("Tryck talen i samma ordning.","Tap the numbers in the same order.")}</p><div class="bgot" id="bgot">&nbsp;</div><div class="npad">${NUMS.map((n,i)=>`<button class="nkey" data-n="${i}">${n}${c.lv===1?`<small>${i}</small>`:""}</button>`).join("")}</div><div class="row"><button class="btn" id="bundo">${T("Ångra","Undo")}</button></div>`;
-        const show = () => { $("#bgot").textContent = got.length ? got.map(i=>NUMS[i]).join(" · ") : "\u00a0"; };
+        c.stage.innerHTML = `<p class="bq">${T("Tryck orden i samma ordning.","Tap the words in the same order.")}</p><div class="bgot" id="bgot">&nbsp;</div><div class="npad wpad">${keys.map((x,i)=>`<button class="nkey" data-n="${i}">${esc(x.sv)}${c.lv===1?`<small>${esc(x.en)}</small>`:""}</button>`).join("")}</div><div class="row"><button class="btn" id="bundo">${T("Ångra","Undo")}</button></div>`;
+        const show = () => { $("#bgot").textContent = got.length ? got.map(i=>keys[i].sv).join(" · ") : "\u00a0"; };
         $("#bundo").onclick = () => { got.pop(); show(); };
-        c.stage.querySelectorAll(".nkey").forEach(b => b.onclick = () => { got.push(+b.dataset.n); say(bword(NUMS[+b.dataset.n])); show();
+        c.stage.querySelectorAll(".nkey").forEach(b => b.onclick = () => { got.push(+b.dataset.n); say(keys[+b.dataset.n]); show();
           if(got.length === seq.length){ const ok = got.every((v,i) => v === seq[i]);
-            if(ok){ pass++; c.add(len*10); c.fb(`Rätt! ${len} tal i rad.`, `Right! ${len} numbers in a row.`, 1); len++; }
-            else { strikes++; c.fb(`Fel. Det var: ${seq.map(i=>NUMS[i]).join(", ")}.`, `Wrong. It was: ${seq.map(i=>i).join(", ")}.`, 0); }
+            if(ok){ pass++; c.add(len*10); c.fb(`Rätt! ${len} ord i rad.`, `Right! ${len} words in a row.`, 1); len++; }
+            else { strikes++; c.fb(`Fel. Det var: ${seq.map(i=>keys[i].sv).join(", ")}.`, `Wrong. It was: ${seq.map(i=>keys[i].en).join(", ")}.`, 0); }
             c.stage.querySelectorAll(".nkey").forEach(x => x.disabled = true); bT(next, 1500); } }); };
     };
     next(); }},
  {id:"ordminne", icon:"eye", sv:"Ordminne", en:"Word recall", dsv:"Titta på orden. Sedan väljer du de ord du såg.", den:"Look at the words. Then pick the words you saw.",
-  run(c){ const n = [5,7,9][c.lv-1], secs = [9,11,12][c.lv-1], rounds = 3; let r = 0, hitsT = 0, totT = 0;
+  run(c){ const n = Math.min([5,7,9][c.lv-1], Math.floor(brainPool().length/2)); if(n < BMIN) return bfew(c, BMIN*2); const secs = [9,11,12][c.lv-1], rounds = 3; let r = 0, hitsT = 0, totT = 0;
     const round = () => { if(r >= rounds) return c.end({correct:hitsT, total:totT, acc:totT?hitsT/totT:0}); r++; c.prog(r-1, rounds);
-      const all = shuffle(brainPool()), shown = all.slice(0,n), other = all.slice(n, n*2);
+      const all = bpick(n*2), shown = all.slice(0,n), other = all.slice(n, n*2);
       c.stage.innerHTML = `<p class="bq">${T(`Kom ihåg orden. ${secs} sekunder.`, `Remember the words. ${secs} seconds.`)}</p><div class="cbar tbar"><i id="btime" style="width:100%"></i></div><div class="wlist">${shown.map(w=>`<div class="wchip"><b>${esc(w.sv)}</b>${c.lv===1?`<small>${esc(w.en)}</small>`:""}</div>`).join("")}</div>`;
       requestAnimationFrame(() => { const t = $("#btime"); if(t){ t.style.transition = `width ${secs}s linear`; t.style.width = "0%"; } });
       bT(() => { const opts = shuffle(shown.concat(other)), pick = new Set();
@@ -971,10 +1009,10 @@ const DRILLS = [
           bT(round, 2200); }; }, secs*1000); };
     round(); }},
  {id:"udda", icon:"shapes", sv:"Udda ordet", en:"Odd one out", dsv:"Ett ord hör inte till gruppen. Hitta det snabbt.", den:"One word does not belong to the group. Find it fast.",
-  run(c){ const k = [4,5,6][c.lv-1], secs = [12,9,6][c.lv-1], rounds = 10; let r = 0, ok = 0;
-    const cats = BCATS.filter(x => x.words.length >= k);
+  run(c){ const BC = bcats(); let k = [4,5,6][c.lv-1]; while(k > 3 && BC.filter(x => x.words.length >= k-1).length < 2) k--;
+    const cats = BC.filter(x => x.words.length >= k-1); if(cats.length < 2) return bfew(c, 8); const secs = [12,9,6][c.lv-1], rounds = 10; let r = 0, ok = 0;
     const round = () => { if(r >= rounds) return c.end({correct:ok, total:rounds, acc:ok/rounds}); r++; c.prog(r-1, rounds);
-      const main = shuffle(cats)[0]; const others = BCATS.filter(x => x !== main); const oddCat = shuffle(others)[0];
+      const main = shuffle(cats)[0]; const oddCat = shuffle(BC.filter(x => x !== main && x.words.length))[0];
       const group = shuffle(main.words).slice(0, k-1), ow = shuffle(oddCat.words.filter(w => !main.words.includes(w)))[0];
       const items = shuffle(group.concat([ow])); const t0 = Date.now(); let done = false;
       c.stage.innerHTML = `<p class="bq">${T("Vilket ord passar inte in?","Which word does not fit?")}</p><div class="cbar tbar"><i id="btime" style="width:100%"></i></div><div class="opts big">${items.map(w=>`<button class="opt" data-w="${esc(w)}">${esc(w)}</button>`).join("")}</div>`;
@@ -984,15 +1022,15 @@ const DRILLS = [
         if(right){ ok++; c.add(10*c.lv + Math.max(0, Math.round((secs*1000-(Date.now()-t0))/1000))); }
         c.fb(`${w==null?"Tiden är slut. ":right?"Rätt! ":"Fel. "}${esc(ow)} hör till ${oddCat.sv}. De andra är ${main.sv}.`, `${w==null?"Time is up. ":right?"Right! ":"Wrong. "}${esc(ow)} belongs to ${oddCat.en}. The others are ${main.en}.`, right);
         bT(round, 1900); };
-      c.stage.querySelectorAll(".opt").forEach(b => b.onclick = () => { say(bword(b.dataset.w)); fin(b.dataset.w); });
+      c.stage.querySelectorAll(".opt").forEach(b => b.onclick = () => { say(bget(b.dataset.w)); fin(b.dataset.w); });
       bT(() => fin(null), secs*1000); };
     round(); }},
  {id:"lyssna", icon:"vol", sv:"Hör och välj", en:"Listen and pick", dsv:"Lyssna på ordet. Välj rätt svar.", den:"Listen to the word. Choose the right answer.",
-  run(c){ const rounds = 12, nopt = [4,4,6][c.lv-1], pool = brainPool().filter(w => w.a); let r = 0, ok = 0;
-    if(pool.length < 8){ c.stage.innerHTML = `<p class="bq">${T("Det finns för få ord med ljud än. Läs lite mer först.","There are too few words with audio yet. Read a bit more first.")}</p>`; return; }
+  run(c){ const rounds = 12, pool = brainPool().filter(w => w.a), nopt = Math.min([4,4,6][c.lv-1], pool.length); let r = 0, ok = 0;
+    if(nopt < BMIN) return bfew(c, BMIN);
     const round = () => { if(r >= rounds) return c.end({correct:ok, total:rounds, acc:ok/rounds}); r++; c.prog(r-1, rounds);
-      const ans = shuffle(pool)[0]; const sim = shuffle(pool.filter(w => w !== ans && (c.lv > 1 || Math.abs(w.sv.length - ans.sv.length) <= 2)));
-      const opts = shuffle([ans].concat(sim.slice(0, nopt-1))); const showSv = c.lv === 1;
+      const ans = shuffle(pool)[0]; const near = pool.filter(w => w !== ans && w.en.toLowerCase() !== ans.en.toLowerCase()); const sim = bpick(nopt-1, (c.lv > 1 ? near : near.filter(w => Math.abs(w.sv.length - ans.sv.length) <= 2)).length >= nopt-1 ? (c.lv > 1 ? near : near.filter(w => Math.abs(w.sv.length - ans.sv.length) <= 2)) : near);
+      const opts = shuffle([ans].concat(sim)); const showSv = c.lv === 1;
       c.stage.innerHTML = `<p class="bq">${T(showSv?"Vilket ord hör du?":"Vad betyder ordet?", showSv?"Which word do you hear?":"What does the word mean?")}</p><div class="row center"><button class="btn primary bplay" id="bpl">${li("vol",18)} ${T("Lyssna igen","Play again")}</button></div><div class="opts">${opts.map((w,i)=>`<button class="opt" data-i="${i}">${esc(showSv?w.sv:w.en)}</button>`).join("")}</div>`;
       $("#bpl").onclick = () => say(ans); bT(() => say(ans), 300);
       c.stage.querySelectorAll(".opt").forEach(b => b.onclick = () => { const w = opts[+b.dataset.i], right = w === ans;
@@ -1001,7 +1039,8 @@ const DRILLS = [
         c.fb(`${right?"Rätt!":"Fel."} ${esc(ans.sv)} = ${esc(ans.en)}`, `${right?"Right!":"Wrong."} ${esc(ans.sv)} means ${esc(ans.en)}`, right); bT(round, 1700); }); };
     round(); }},
  {id:"pussel", icon:"type", sv:"Ordpussel", en:"Word puzzle", dsv:"Hitta bokstaven som saknas, eller lägg bokstäverna i rätt ordning.", den:"Find the missing letter, or put the letters in the right order.",
-  run(c){ const rounds = 8; const [mn, mx] = [[4,7],[4,6],[6,10]][c.lv-1]; const pool = shuffle(brainPool().filter(w => w.sv.length >= mn && w.sv.length <= mx)); let r = 0, ok = 0;
+  run(c){ const rounds = 8; const [mn, mx] = [[4,7],[4,6],[6,10]][c.lv-1]; const pool = shuffle(brainPool().filter(w => /^[a-zåäöé]+$/.test(w.sv) && w.sv.length >= mn && w.sv.length <= mx)); let r = 0, ok = 0;
+    if(pool.length < BMIN) return bfew(c, BMIN);
     const ABC = "abcdefghijklmnoprstuvyåäö";
     const round = () => { if(r >= rounds || r >= pool.length) return c.end({correct:ok, total:r, acc:r?ok/r:0}); const w = pool[r]; r++; c.prog(r-1, rounds);
       if(c.lv === 1){ const i = 1 + Math.floor(Math.random()*(w.sv.length-1)), L = w.sv[i];
@@ -1019,37 +1058,40 @@ const DRILLS = [
         $("#bskip").onclick = () => finish(false); } };
     round(); }},
  {id:"nback", icon:"repeat", sv:"Ord-N-back", en:"Word N-back", dsv:"Ord visas ett i taget. Tryck Samma om ordet är samma som N steg tidigare.", den:"Words appear one at a time. Tap Same if the word is the same as N steps back.",
-  run(c){ const N = c.lv, len = 20 + N, ms = [2600,2400,2300][c.lv-1]; const set = shuffle(brainPool()).slice(0, 6); const seq = [];
+  run(c){ const N = c.lv, len = 20 + N, ms = [2600,2400,2300][c.lv-1]; const set = bpick(6); if(set.length < BMIN) return bfew(c, BMIN); const seq = [];
     for(let i=0;i<len;i++){ seq.push(i >= N && Math.random() < .33 ? seq[i-N] : set[Math.floor(Math.random()*set.length)]); }
     let i = -1, hit = 0, fa = 0, targets = 0, correct = 0, tapped = false;
-    c.stage.innerHTML = `<p class="bq">${T(N===1?"Samma som förra ordet?":`Samma som för ${N} ord sedan?`, N===1?"Same as the previous word?":`Same as ${N} words ago?`)}</p><div class="bshow big" id="bshow">…</div><div class="row center"><button class="btn primary bsame" id="bsame">${T("Samma","Same")}</button></div>`;
+    c.stage.innerHTML = `<p class="bq">${T(N===1?"Samma som förra ordet?":`Samma som för ${N} ord sedan?`, N===1?"Same as the previous word?":`Same as ${N} words ago?`)}</p><div class="bshow big" id="bshow">…</div><div class="row center"><button class="btn primary bsame" id="bsame">Same</button></div>`;
     const isT = j => j >= N && seq[j] === seq[j-N];
     $("#bsame").onclick = () => { if(i < 0 || tapped) return; tapped = true; const ok = isT(i); ok ? hit++ : fa++; $("#bshow").classList.add(ok ? "good" : "badw"); c.fb(ok?"Rätt!":"Inte samma.", ok?"Right!":"Not the same.", ok); };
     const step = () => { if(i >= 0){ const t = isT(i); if(t) targets++; if((t && tapped) || (!t && !tapped && i >= N)) correct++; }
-      i++; c.prog(i, len); if(i >= len){ const tot = len - N; c.add(0); return c.end({correct, total:tot, acc:correct/tot, extra:`Träffar ${hit} av ${targets}, falsklarm ${fa}`}); }
+      i++; c.prog(i, len); if(i >= len){ const tot = len - N; c.add(0); return c.end({correct, total:tot, acc:correct/tot, extra:`Caught ${hit} of ${targets} repeats · ${fa} wrong taps`}); }
       tapped = false; const el = $("#bshow"); el.className = "bshow big"; el.textContent = seq[i].sv; say(seq[i]); if(correct) c.setScore(correct*5*c.lv); bT(step, ms); };
     bT(step, 900); }}
 ];
 
 function brainHome(){
-  document.body.classList.toggle("brain-en", !!B.en); _bpool = null;
+  _bpool = null;
   const n = brainPool().length, st = bStreak();
-  return `<div class="brainhome"><div class="bintro"><p class="sub topicsub">${T("Korta övningar för minnet, med orden du lär dig. Varje övning tar 3–5 minuter.", "Short memory drills with the words you are learning. Each drill takes 3–5 minutes.")}</p>
-  <button class="chip entog" data-ben aria-pressed="${!!B.en}">${B.en?"Dölj engelska":"Visa engelska"}</button></div>
-  <div class="card bstreak"><span class="cicon">${li("cal",20)}</span><div class="grow"><b>${T(st===1?"1 dag i rad":`${st} dagar i rad`, st===1?"1 day in a row":`${st} days in a row`)}</b><span class="note">${T(`Bästa svit: ${bBestStreak()} dagar · ${n} ord i dina övningar`, `Best streak: ${bBestStreak()} days · ${n} words in your drills`)}</span></div></div>
+  return `<div class="brainhome"><p class="sub topicsub">Short memory games with words from your own list. 3–5 minutes each.</p>
+  <p class="bline">${li("cal",16)} ${st?`<b>${st===1?"1 day":`${st} days`} in a row</b> · `:""}${n} words from your list</p>
   <div class="books">${DRILLS.map(d => { const s = bd(d.id), best = Math.max(0, ...Object.values(s.best||{}).map(Number));
-    return `<section class="book course drill"><div class="chead"><span class="cicon" aria-hidden="true">${li(d.icon,22)}</span><div class="ctitle"><h3>${d.sv}</h3><p class="cdesc dd">${T(d.dsv, d.den)}</p></div></div>
-    <div class="cmeta"><span>${T("Nivå","Level")} <b>${s.level}</b>/3</span><span>${T("Rekord","Best")} <b>${best}</b></span><span>${T(`Spelad ${s.plays} gång${s.plays===1?"":"er"}`, `Played ${s.plays} time${s.plays===1?"":"s"}`)}</span></div>
-    <button class="cnext" data-go="#/brain/${d.id}"><span class="nl"><small>${["Lätt","Medel","Svår"][s.level-1]} · 3–5 min</small><b>${T("Starta övningen","Start the drill")}</b></span><span class="cbtn">Starta ›</span></button></section>`; }).join("")}</div></div>`;
+    return `<section class="book course drill"><div class="chead"><span class="cicon" aria-hidden="true">${li(d.icon,22)}</span><div class="ctitle"><h3>${d.en}</h3><p class="cdesc"><span lang="sv">${d.sv}</span></p></div></div>
+    <p class="dd">${d.den}</p>
+    <button class="cnext" data-go="#/brain/${d.id}"><span class="nl"><b>Level ${s.level} of 3</b><small>${s.plays?`Best score ${best}`:"Not played yet"}</small></span><span class="cbtn">Play ›</span></button></section>`; }).join("")}</div></div>`;
+}
+function brainBanner(){
+  const lastId = U.last.brain && U.last.brain.id, d = DRILLS.find(x => x.id === lastId), fresh = DRILLS.find(x => !bd(x.id).plays);
+  const pick = d || fresh || DRILLS[0];
+  return `<button class="tbanner" data-go="#/brain/${pick.id}">${li(pick.icon,16)}<span class="tb"><b>${d?"Play again":"Try"}: ${pick.en}</b><small lang="sv">${pick.sv} · level ${bd(pick.id).level} of 3</small></span><span class="cbtn">›</span></button>`;
 }
 
 function renderBrain(id){
   const dr = DRILLS.find(d => d.id === id); if(!dr){ location.hash = "#/"; return; }
-  _bpool = null; const s = bd(id);
-  document.body.classList.toggle("brain-en", !!B.en);
-  app.innerHTML = `<header class="top"><div class="wrap"><button class="iconbtn" data-go="#/">‹ Tillbaka</button><h1>${dr.sv}</h1><button class="iconbtn entog" data-ben aria-pressed="${!!B.en}" aria-label="Visa engelska">EN</button></div></header>
-  <div class="wrap brain"><div class="chead bhd"><span class="cicon">${li(dr.icon,22)}</span><div class="ctitle"><h3>${dr.sv} <small class="ten">${dr.en}</small></h3><p class="cdesc dd">${T(dr.dsv, dr.den)}</p></div></div>
-  <div class="bstat"><span>${T("Nivå","Level")} <b>${s.level}</b>/3</span><span>${T("Poäng","Score")} <b id="bsc">0</b></span><span>${T("Rekord","Best")} <b>${s.best[s.level]||0}</b></span><span id="bprog"></span></div>
+  _bpool = null; const s = bd(id); U.last.brain = {kind:"drill", id}; usave();
+  app.innerHTML = `<header class="top"><div class="wrap"><button class="iconbtn" data-go="#/">‹ Back</button><h1>${dr.en}</h1></div></header>
+  <div class="wrap brain"><div class="chead bhd"><span class="cicon">${li(dr.icon,22)}</span><div class="ctitle"><h3>${dr.en} <small lang="sv">${dr.sv}</small></h3></div></div>
+  <div class="bstat"><span>Level <b>${s.level}</b> of 3</span><span>Score <b id="bsc">0</b></span><span>Best <b>${s.best[s.level]||0}</b></span><span id="bprog"></span></div>
   <div class="cbar"><i id="bbar" style="width:0%"></i></div><div id="bstage" class="bstage"></div><div id="bfb" class="bfb" aria-live="polite"></div></div>`;
   const stage = $("#bstage"); let score = 0;
   const c = { lv: s.level, stage,
@@ -1061,21 +1103,16 @@ function renderBrain(id){
       let move = 0; if(acc >= .85 && lv < 3){ s.level = lv+1; move = 1; } else if(acc < .5 && lv > 1){ s.level = lv-1; move = -1; }
       if(!B.days.includes(today())) B.days.push(today()); B.days = B.days.slice(-400); bsave();
       $("#bbar").style.width = "100%"; $("#bfb").innerHTML = ""; $("#bfb").className = "bfb";
-      stage.innerHTML = `<div class="card bres"><p class="lbl">${T("Klart!","Finished!")}</p><div class="today"><div class="stat"><b>${score}</b><span>${T("poäng","points")}</span></div><div class="stat"><b>${Math.round(acc*100)}%</b><span>${T("rätt","correct")}</span></div><div class="stat"><b>${bStreak()}</b><span>${T("dagar i rad","days in a row")}</span></div></div>
+      stage.innerHTML = `<div class="card bres"><p class="lbl">Finished!</p><div class="today"><div class="stat"><b>${score}</b><span>points</span></div><div class="stat"><b>${Math.round(acc*100)}%</b><span>correct</span></div><div class="stat"><b>${bStreak()}</b><span>days in a row</span></div></div>
       ${rec?`<p class="brec">${T("Nytt rekord på den här nivån!","New best score at this level!")}</p>`:`<p class="note">${T(`Rekord på nivå ${lv}: ${prevBest}`, `Best at level ${lv}: ${prevBest}`)}</p>`}
       ${res.extra?`<p class="note">${esc(res.extra)}</p>`:""}
       <p class="note">${move>0?T(`Bra! Nästa gång: nivå ${s.level}, lite svårare.`, `Well done! Next time: level ${s.level}, a bit harder.`):move<0?T(`Nästa gång: nivå ${s.level}, lite lättare.`, `Next time: level ${s.level}, a bit easier.`):T(`Du stannar på nivå ${lv}.`, `You stay at level ${lv}.`)}</p>
-      <div class="row"><button class="btn primary" id="bagain">${T("Spela igen","Play again")}</button><button class="btn" data-go="#/">${T("Alla övningar","All drills")}</button></div></div>`;
+      <div class="row"><button class="btn primary" id="bagain">Play again</button><button class="btn" data-go="#/">All games</button></div></div>`;
       $("#bagain").onclick = () => renderBrain(id); }
   };
-  stage.innerHTML = `<div class="card bstart"><p>${T(dr.dsv, dr.den)}</p><p class="note">${T(`Nivå ${s.level} av 3. Nivån ändras efter hur det går.`, `Level ${s.level} of 3. The level changes with how you do.`)}</p><button class="btn primary" id="bgo">${T("Starta","Start")}</button></div>`;
+  stage.innerHTML = `<div class="card bstart"><p>${T(dr.dsv, dr.den)}</p><p class="note">Level ${s.level} of 3. It changes with how you do.</p><button class="btn primary" id="bgo">Start</button></div>`;
   $("#bgo").onclick = () => { stage.innerHTML = ""; dr.run(c); };
 }
-document.addEventListener("click", e => {
-  const tg = e.target.closest && e.target.closest("[data-ben]");
-  if(tg){ B.en = !B.en; bsave(); document.body.classList.toggle("brain-en", B.en); document.querySelectorAll("[data-ben]").forEach(b => { b.setAttribute("aria-pressed", B.en); if(b.classList.contains("chip")) b.textContent = B.en ? "Dölj engelska" : "Visa engelska"; }); return; }
-  const tt = e.target.closest && e.target.closest(".tt"); if(tt && !tt.closest("button")) tt.classList.toggle("show");
-});
 /*BRAIN-END*/
 
 route();
