@@ -148,6 +148,9 @@ function play(file, text, onend){
   const p = audio.play(); if(p && p.catch) p.catch(err => { if(my===token && err && err.name!=="AbortError") speakTTS(text, onend, my); });
 }
 const IC = {"prev": '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>', "next": '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>', "play": '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>', "pause": '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>', "mic":'<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg>'};
+const LI = {"book":'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',"cards":'<rect x="3" y="7" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>',"chart":'<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',"flag":'<path d="M5 22V3"/><path d="M5 4h11l-2 4 2 4H5"/>',"cap":'<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',"vol":'<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>',"x":'<path d="M18 6 6 18M6 6l12 12"/>',"lock":'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',"check":'<path d="M20 6 9 17l-5-5"/>',"bmk":'<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',"print":'<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',"down":'<path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/>',"tax":'<path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',"law":'<path d="M12 3v18M7 21h10M5 7h14"/><path d="m5 7-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>',"biz":'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',"calc":'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 18h8"/>',"tree":'<path d="M12 2 5 12h4l-3 5h12l-3-5h4z"/><path d="M12 17v5"/>',"eng":'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',"compass":'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',"doc":'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>',"wave":'<path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4M22 12h-2"/>',"play":'<path d="M7 4v16l13-8z"/>',"mic":'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4"/>'};
+const li = (n, sz=18) => `<svg class="li" width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LI[n]||LI.doc}</svg>`;
+const bookIcon = b => li(b.tab==="novels"?"book":b.tab==="golf"?"flag":b.kind!=="orig"?"doc":({Tax:"tax",Law:"law",Business:"biz",Investing:"chart",Finance:"calc",Forestry:"tree",Engineering:"eng",Career:"compass"})[b.cat]||"doc", 22);
 const RATES = [1, .85, .7, .55];
 
 /* ---------- reading sessions (pace + lookups) ---------- */
@@ -270,43 +273,54 @@ function levelChip(){ const L=lvl(); return `<span class="chip lvl">${LEVELS[L].
 function nextCheck(){ const A=S.adapt; if(!A.start) return "Your first level check comes a week after you start reading."; const d=addDays(A.last||A.start,7); return "Next level check "+fmtDate(d)+"."; }
 function rowHTML(r){
   const p = rp(r.id), L=lvl(), n=r.sents.length, w=readingWords(r, L), pct = shownPct(r.id, n, (S.view[r.id]&&S.view[r.id].mode)||S.mode);
-  return `<button class="rrow${p.done?" done":""}" data-go="#/read/${r.id}"><span class="day">${r.day?("Day "+r.day):(r.book.tab==="topics"||r.book.readings.length>3?("Part "+r.n):"⛳")}</span><span class="rt"><b>${esc(r.title)}</b><small>${esc(r.en)} · ≈ ${estMin(w)} min · ${w} words · ${LEVELS[L].code}</small><span class="bar"><i style="width:${pct}%"></i></span></span><span class="tick">${p.done?"✓":pct?pct+"%":""}</span></button>`;
+  return `<button class="rrow${p.done?" done":""}" data-go="#/read/${r.id}"><span class="day">${r.day?("Day "+r.day):(r.book.tab==="topics"||r.book.readings.length>3?("Part "+r.n):"Golf")}</span><span class="rt"><b>${esc(r.title)}</b><small>${esc(r.en)} · ≈ ${estMin(w)} min · ${w} words · ${LEVELS[L].code}</small><span class="bar"><i style="width:${pct}%"></i></span></span><span class="tick">${p.done?li("check",18):pct?pct+"%":""}</span></button>`;
 }
 function renderLibrary(){
   const {due, fresh} = sessionItems(), L = lvl();
   const tr = todaysReading(), bm = S.bm && (S.bm.kind==="reading" ? RMAP[S.bm.id] : D.stories.find(s=>s.id===S.bm.id));
   let todayCard = "";
   if(tr){ const p=rp(tr.id), w=readingWords(tr,L), started=p.max>=0;
-    todayCard = `<button class="card today-card" data-go="#/read/${tr.id}"><div class="lbl">Today's reading · Day ${tr.day} of ${READINGS.length}</div><h2>${tr.book.emoji} ${esc(tr.title)}</h2><p class="en">${esc(tr.book.title)} · ${esc(tr.book.author)}</p>
+    todayCard = `<button class="card today-card" data-go="#/read/${tr.id}"><div class="lbl">Today's reading · Day ${tr.day} of ${READINGS.length}</div><h2>${esc(tr.title)}</h2><p class="en">${esc(tr.book.title)} · ${esc(tr.book.author)}</p>
     <div class="meta"><span class="chip">≈ ${estMin(w)} min</span><span class="chip">${w} words</span>${levelChip()}</div><div class="bar"><i style="width:${shownPct(tr.id, tr.sents.length, (S.view[tr.id]&&S.view[tr.id].mode)||S.mode)}%"></i></div><div class="go">${started?"Continue where you stopped ›":"Start reading ›"}</div></button>`; }
-  else todayCard = `<div class="card today-card"><div class="lbl">Today's reading</div><h2>🎉 All ${READINGS.length} daily readings done</h2><p class="en">Read them again at a harder level, or try a golf reading.</p></div>`;
-  const bmCard = (bm && (!tr || S.bm.id!==tr.id)) ? `<button class="card slim" data-go="${S.bm.kind==="reading"?"#/read/":"#/story/"}${S.bm.id}"><span>🔖</span><span class="grow"><b>Bookmark</b><br><span class="note">${esc(bm.title)} · sentence ${S.bm.i+1}</span></span><span class="chip">Open</span></button>` : "";
-  const noteCard = pendingNote && !pendingNote.seen ? `<button class="card slim note-card" data-go="#/progress"><span>📈</span><span class="grow"><b>Your weekly note is ready</b><br><span class="note">${pendingNote.L1>pendingNote.L0?"Level up to "+LEVELS[pendingNote.L1].name:pendingNote.L1<pendingNote.L0?"Easier this week: "+LEVELS[pendingNote.L1].name:"You stay at "+LEVELS[pendingNote.L1].name}</span></span><span class="chip">Read</span></button>` : "";
+  else todayCard = `<div class="card today-card"><div class="lbl">Today's reading</div><h2>All ${READINGS.length} daily readings done</h2><p class="en">Read them again at a harder level, or try a golf reading.</p></div>`;
+  const bmCard = (bm && (!tr || S.bm.id!==tr.id)) ? `<button class="card slim" data-go="${S.bm.kind==="reading"?"#/read/":"#/story/"}${S.bm.id}"><span>${li("bmk",20)}</span><span class="grow"><b>Bookmark</b><br><span class="note">${esc(bm.title)} · sentence ${S.bm.i+1}</span></span><span class="chip">Open</span></button>` : "";
+  const noteCard = pendingNote && !pendingNote.seen ? `<button class="card slim note-card" data-go="#/progress"><span>${li("chart",20)}</span><span class="grow"><b>Your weekly note is ready</b><br><span class="note">${pendingNote.L1>pendingNote.L0?"Level up to "+LEVELS[pendingNote.L1].name:pendingNote.L1<pendingNote.L0?"Easier this week: "+LEVELS[pendingNote.L1].name:"You stay at "+LEVELS[pendingNote.L1].name}</span></span><span class="chip">Read</span></button>` : "";
   const VIS = 4;
   const dripped = b => b.tab==="topics" || (b.tab==="golf" && !b.golf);
-  const bookHTML = (b, srcTxt) => { const n=b.readings.length, doneN=b.readings.filter(r=>rp(r.id).done).length, vis = dripped(b) ? Math.min(n, VIS+doneN) : n, shown=b.readings.slice(0,vis);
-    const syl = dripped(b) && n>2 ? `<details class="syl"><summary>Full course syllabus · ${n} parts${n>vis?` · ${n-vis} more ready`:""}</summary><ol>${b.readings.map((r,i)=>`<li class="${i<vis?"open":"locked"}">${i<vis?`<a data-go="#/read/${r.id}">${esc(r.title)}</a>`:`🔒 ${esc(r.title)}`}<small> · ${esc(r.en)}</small></li>`).join("")}</ol></details>` : "";
-    return `<section class="book"><div class="bhead"><span class="bemoji">${b.emoji}</span><div><h3>${esc(b.title)}</h3><p>${esc(b.en)}${b.author&&b.author!=="–"?" · "+esc(b.author)+(b.life&&b.life!=="–"?" ("+esc(b.life)+")":"")+(b.year&&b.year!=="–"?" · "+esc(b.year):""):""}</p></div></div>${b.about?`<p class="about">${esc(b.about)}</p>`:""}${b.asof?`<p class="about asof">Up to date as of ${esc(b.asof)} · check the authority for changes.</p>`:""}${shown.map(rowHTML).join("")}${n>vis?`<p class="more">🔒 ${n-vis} more part${n-vis>1?"s":""} ready: finish a part to unlock the next.</p>`:""}${syl}<p class="src">${srcTxt}</p></section>`; };
-  const novelBooks = D.books.filter(b=>b.tab==="novels").map(b => `<section class="book"><div class="bhead"><span class="bemoji">${b.emoji}</span><div><h3>${esc(b.title)}</h3><p>${esc(b.author)} (${esc(b.life)}) · ${esc(b.year)}</p></div></div>${b.readings.map(rowHTML).join("")}<p class="src">Adapted and simplified from the public-domain original. <a href="${esc(b.url)}" target="_blank" rel="noopener">Original text</a></p></section>`).join("");
+  const courseHTML = (b, srcTxt, drip) => { const n=b.readings.length, doneN=b.readings.filter(r=>rp(r.id).done).length, vis = drip ? Math.min(n, VIS+doneN) : n, shown=b.readings.slice(0,vis);
+    const mins = Math.round(b.readings.reduce((t,r)=>t+estMin(readingWords(r,L)),0)/Math.max(1,n));
+    const nxt = shown.find(r=>!rp(r.id).done), started = nxt && rp(nxt.id).max>=0, pctC = Math.round(100*doneN/Math.max(1,n));
+    const unit = b.tab==="novels" ? "readings" : "parts", lab = r => r.day ? "Day "+r.day : "Part "+r.n;
+    const badge = b.tab==="topics" ? (b.kind==="orig" ? `<span class="badge cur">Current rules</span>` : `<span class="badge bg">Background</span>`) : (b.tab==="golf" ? `<span class="badge">Golf book</span>` : "");
+    const by = b.author&&b.author!=="–" ? esc(b.author)+(b.year&&b.year!=="–"?" · "+esc(b.year):"") : "";
+    const syl = drip && n>2 ? `<details class="syl"><summary>Full course syllabus · ${n} ${unit}${n>vis?` · ${n-vis} more ready`:""}</summary><ol>${b.readings.map((r,i)=>`<li class="${i<vis?"open":"locked"}">${i<vis?`<a data-go="#/read/${r.id}">${esc(r.title)}</a>`:`${li("lock",14)} ${esc(r.title)}`}<small> · ${esc(r.en)}</small></li>`).join("")}</ol></details>` : "";
+    return `<section class="book course${doneN===n?" complete":""}"><div class="chead"><span class="cicon" aria-hidden="true">${bookIcon(b)}</span><div class="ctitle"><h3>${esc(b.title)}</h3><p class="cdesc">${esc(b.en)}${by?" · "+by:""}</p></div>${badge}</div>
+    <div class="cmeta"><span>${n} ${unit}</span><span>≈ ${mins} min each</span><span><b>${doneN}</b>/${n} done</span>${drip&&n>vis?`<span class="ilk">${li("lock",13)} ${n-vis} locked</span>`:""}${b.asof?`<span>As of ${esc(((b.asof.match(/(January|February|March|April|May|June|July|August|September|October|November|December) \d{4}/)||[b.asof.slice(0,20)])[0]))}</span>`:""}</div>
+    <div class="cbar" role="progressbar" aria-valuenow="${pctC}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pctC}%"></i></div>
+    ${nxt ? `<button class="cnext" data-go="#/read/${nxt.id}"><span class="nl"><small>${started?"Continue":"Next up"} · ${lab(nxt)}</small><b>${esc(nxt.title)}</b></span><span class="cbtn">${started?"Continue":"Start"} ›</span></button>` : `<p class="cdone">${li("check",16)} ${doneN===n?"Course complete":"All open parts done. Finish one to unlock more."}</p>`}
+    <details class="parts"><summary>All ${unit}<span>${shown.length} open${n>vis?` · ${n-vis} locked`:""}</span></summary>${b.about?`<p class="about">${esc(b.about)}</p>`:""}${b.asof?`<p class="about asof">${/^as of/i.test(b.asof)?esc(b.asof):`Up to date as of ${esc(b.asof)} · check the authority for changes.`}</p>`:""}${shown.map(rowHTML).join("")}${n>vis?`<p class="more">${li("lock",14)} ${n-vis} more part${n-vis>1?"s":""} ready: finish a part to unlock the next.</p>`:""}${syl}<p class="src">${srcTxt}</p></details></section>`; };
+  const bookHTML = (b, srcTxt) => courseHTML(b, srcTxt, dripped(b));
+  const novelBooks = D.books.filter(b=>b.tab==="novels").map(b => courseHTML(b, `Adapted and simplified from the public-domain original. <a href="${esc(b.url)}" target="_blank" rel="noopener">Original text</a>`, false)).join("");
   const pdSrc = b => `Adapted into Swedish from the public-domain English original. <a href="${esc(b.url)}" target="_blank" rel="noopener">Source</a>`;
   const golfBooks = D.books.filter(b=>b.tab==="golf" && !b.golf).map(b => bookHTML(b, pdSrc(b))).join("");
-  const TCATS = [["Tax","Skatt · Tax"],["Law","Juridik · Law"],["Business","Företagande · Business"],["Investing","Investering · Investing"],["Finance","Ekonomi & bokföring · Finance & accounting"],["Forestry","Skogsbruk · Forestry"]];
-  const topicHTML = TCATS.map(([c,label]) => { const bs = D.books.filter(b=>b.tab==="topics" && b.cat===c); return `<h3 class="sec">${label}</h3>` + (bs.length ? bs.map(b => bookHTML(b, b.kind==="orig" ? `Original plain-language explainer written for Läsa. ${esc(b.note||"")} <a href="${esc(b.url)}" target="_blank" rel="noopener">Authority site</a>` : pdSrc(b))).join("") : `<p class="soon">More readings coming soon.</p>`); }).join("");
+  const TCATS = [["Tax","Skatt · Tax"],["Law","Juridik · Law"],["Business","Företagande · Business"],["Investing","Investering · Investing"],["Finance","Ekonomi & bokföring · Finance & accounting"],["Forestry","Skogsbruk · Forestry"],["Engineering","Teknik · Engineering"],["Career","Karriär · Career"]];
+  const topicHTML = TCATS.map(([c,label],ci) => { const bs = D.books.filter(b=>b.tab==="topics" && b.cat===c); const parts=bs.reduce((t,b)=>t+b.readings.length,0), act=bs.some(b=>b.readings.some(r=>rp(r.id).max>=0||rp(r.id).done));
+    return `<details class="cat"${act||ci===0?" open":""}><summary><span class="cl">${label}</span><span class="cc">${bs.length} course${bs.length===1?"":"s"} · ${parts} parts${act?" · in progress":""}</span></summary>` + (bs.length ? `<div class="books">${bs.map(b => bookHTML(b, b.kind==="orig" ? `Original plain-language explainer written for Läsa. ${esc(b.note||"")} <a href="${esc(b.url)}" target="_blank" rel="noopener">Authority site</a>` : pdSrc(b))).join("")}</div>` : `<p class="soon">More readings coming soon.</p>`) + `</details>`; }).join("");
   const tab = ["novels","golf","topics"].includes(S.tab) ? S.tab : "novels";
-  const tabs = [["novels","📖","Novels"],["golf","⛳","Golf & my stories"],["topics","🎓","Learn topics"]];
-  const tabBar = `<nav class="libtabs" role="tablist">${tabs.map(([k,i,l])=>`<button role="tab" aria-selected="${tab===k}" class="${tab===k?"on":""}" data-tab="${k}"><span>${i}</span>${l}</button>`).join("")}</nav>`;
+  const tabs = [["novels","book","Novels","Novels"],["golf","flag","Golf & my stories","Golf"],["topics","cap","Learn topics","Topics"]];
+  const tabBar = `<nav class="libtabs" role="tablist">${tabs.map(([k,i,l,sh])=>`<button role="tab" aria-selected="${tab===k}" aria-label="${l}" class="${tab===k?"on":""}" data-tab="${k}"><span>${li(i,17)}</span><em class="tl">${l}</em><em class="ts">${sh}</em></button>`).join("")}</nav>`;
   const storiesHTML = `<h3 class="sec">Short stories · about 2 minutes</h3>
   <div class="grid">${D.stories.map(s=>{ const n=s.sentences.length, p=Math.min(n, (S.progress[s.id]||0)); const mk=new Set(); s.sentences.forEach(x=>x.toks.forEach(t=>t.m&&mk.add(t.w)));
-    return `<button class="card story-card" data-go="#/story/${s.id}"><div class="emoji">${s.emoji}</div><h2>${esc(s.title)}</h2><p class="en">${esc(s.en)}</p>
+    return `<button class="card story-card" data-go="#/story/${s.id}"><div class="emoji">${li("doc",22)}</div><h2>${esc(s.title)}</h2><p class="en">${esc(s.en)}</p>
     <div class="meta"><span class="chip">${s.level}</span><span class="chip">${esc(s.topic)}</span><span class="chip">${s.words} words</span><span class="chip">${mk.size} from your list</span></div>
     <div class="bar"><i style="width:${shownPct(s.id, n, 'auto')}%"></i></div></button>`}).join("")}</div>`;
   const tabBody = tab==="novels" ? `<h3 class="sec">Novels · ${READINGS.length} daily readings</h3><div class="books">${novelBooks}</div><p class="soon">More public-domain novels will appear here after you finish these.</p>`
-    : tab==="golf" ? `<h3 class="sec">Golf & coaching · short readings for the PGA course</h3><section class="book golfbox">${GOLF.map(rowHTML).join("")}</section><h3 class="sec">Golf books · classics retold in Swedish</h3><div class="books">${golfBooks}</div>${storiesHTML}`
+    : tab==="golf" ? `<h3 class="sec">Golf & coaching · short readings for the PGA course</h3><section class="book golfbox"><details class="parts" open><summary>Coaching readings<span>${GOLF.length} short readings · ${GOLF.filter(r=>rp(r.id).done).length} done</span></summary>${GOLF.map(rowHTML).join("")}</details></section><h3 class="sec">Golf books · classics retold in Swedish</h3><div class="books">${golfBooks}</div>${storiesHTML}`
     : `<p class="sub topicsub">Technical Swedish for tax, law, business, investing, finance and forestry. Each reading starts with a key-terms box.</p>${topicHTML}`;
   app.innerHTML = `<header class="top"><div class="wrap"><h1>Läsa · Swedish reader</h1><button class="iconbtn" data-go="#/progress" aria-label="Your level">${levelChip()}</button></div></header>
-  <div class="wrap lib"><div class="brand">God morgon, Dan</div><p class="sub">About 10 minutes of Swedish a day, from real Swedish books retold at your level. Tap any word for its meaning; play any sentence aloud.</p>
-  ${noteCard}${todayCard}${bmCard}
-  ${(due.length+fresh.length) ? `<button class="card slim" data-go="#/review"><span>🗂️</span><span class="grow"><b>Today's cards</b><br><span class="note">${fresh.length} new · ${due.length} to review</span></span><span class="chip">Start</span></button>`:""}
+  <div class="wrap lib"><div class="brand">God morgon, Dan</div><p class="sub">About 10 minutes of Swedish a day. Tap any word for its meaning; play any sentence aloud.</p>
+  <div class="homegrid">${noteCard}${todayCard}<div class="side">${bmCard}
+  ${(due.length+fresh.length) ? `<button class="card slim" data-go="#/review"><span>${li("cards",20)}</span><span class="grow"><b>Today's cards</b><br><span class="note">${fresh.length} new · ${due.length} to review</span></span><span class="chip">Start</span></button>`:""}<button class="card slim" data-go="#/progress"><span>${li("chart",20)}</span><span class="grow"><b>Progress & worksheets</b><br><span class="note">${READINGS.filter(r=>rp(r.id).done).length} of ${READINGS.length} novel readings done · ${S.saved.length} saved words</span></span><span class="chip">Open</span></button></div></div>
   ${tabBar}<div id="tabbody">${tabBody}</div></div>`;
   const hr = new Date().getHours(); $(".brand").textContent = hr<10?"God morgon, Dan":hr<18?"Hej, Dan":"God kväll, Dan";
 }
@@ -358,12 +372,12 @@ function renderReader(st, opts){
   const pr = isR ? rp(st.id).max+1 : (S.progress[st.id]||0);
   player.i = bmHere>=0 ? bmHere : (pr>0 && pr<st.sentences.length ? pr-1 : 0);
   const r = st.r, b = isR ? r.book : null;
-  const head = isR ? `<div class="story-head"><div class="lbl">${b.golf?"Golf & coaching":b.tab==="topics"?esc(b.cat)+" · "+esc(b.title)+" · Part "+r.n+" of "+b.readings.length:b.tab==="golf"?"Golf & coaching · "+esc(b.title):esc(b.title)+(r.day?" · Day "+r.day:"")}</div><h2>${st.emoji} ${esc(st.title)}</h2><p>${esc(st.en)} · ${st.words} words · ≈ ${estMin(st.words)} min</p>
+  const head = isR ? `<div class="story-head"><div class="lbl">${b.golf?"Golf & coaching":b.tab==="topics"?esc(b.cat)+" · "+esc(b.title)+" · Part "+r.n+" of "+b.readings.length:b.tab==="golf"?"Golf & coaching · "+esc(b.title):esc(b.title)+(r.day?" · Day "+r.day:"")}</div><h2>${esc(st.title)}</h2><p>${esc(st.en)} · ${st.words} words · ≈ ${estMin(st.words)} min</p>
     ${b.golf?`<p class="credit">Original Swedish text written for Läsa.</p>`:b.kind==="orig"?`<p class="credit">Original plain-language explainer written for Läsa. ${esc(b.note||"")} <a href="${esc(b.url)}" target="_blank" rel="noopener">Authority site</a>.</p>`:b.kind==="pden"?`<p class="credit">Adapted into Swedish from <i>${esc(b.en)}</i> by ${esc(b.author)}${b.life&&b.life!=="–"?" ("+esc(b.life)+")":""}, ${esc(b.year)}. Public domain. <a href="${esc(b.url)}" target="_blank" rel="noopener">Original text</a>.</p>`:`<p class="credit">Adapted and simplified from <i>${esc(b.title)}</i> by ${esc(b.author)} (${esc(b.life)}), ${esc(b.year)}. Public domain. <a href="${esc(b.url)}" target="_blank" rel="noopener">Original on Projekt Runeberg</a>.</p>`}
-    ${b.asof?`<p class="credit asof">Rules as of ${esc(b.asof)}. Amounts and rules change, so always check the authority's website.</p>`:""}
+    ${b.asof?`<p class="credit asof">${/^as of/i.test(b.asof)?esc(b.asof).replace(/\.\.$/,'.'):`Rules as of ${esc(b.asof)}. Amounts and rules change, so always check the authority's website.`}</p>`:""}
     ${(()=>{ const pv=b.readings[b.readings.indexOf(r)-1]; return pv&&pv.terms&&pv.terms.length&&b.tab==="topics" ? `<details class="terms recap"><summary>Recap · key terms from Part ${pv.n}</summary><dl>${pv.terms.slice(0,8).map(t=>`<div><dt>${esc(t[0])}</dt><dd>${esc(t[1])}</dd></div>`).join("")}</dl></details>` : ""; })()}
     ${r.terms&&r.terms.length?`<details class="terms" open><summary>Key terms · ${r.terms.length}</summary><dl>${r.terms.map(t=>`<div><dt>${esc(t[0])}</dt><dd>${esc(t[1])}</dd></div>`).join("")}</dl></details>`:""}</div>`
-    : `<div class="story-head"><h2>${st.emoji} ${esc(st.title)}</h2><p>${esc(st.en)} · ${st.level} · ${st.words} words</p>`;
+    : `<div class="story-head"><h2>${esc(st.title)}</h2><p>${esc(st.en)} · ${st.level} · ${st.words} words</p>`;
   const verBar = isR ? `<div class="wrap vstick"><span class="seg" id="ver">${[["s","Simpler"],["auto","My level · "+LEVELS[lvl()].code],["h","Harder"]].map(([k,l])=>`<button class="${st.mode===k?"on":""}" data-v="${k}">${l}</button>`).join("")}</span></div>` : "";
   app.innerHTML = `<header class="top"><div class="wrap"><button class="iconbtn" data-go="#/" aria-label="Back">‹ Back</button><h1>${esc(st.title)}</h1>
    <button class="iconbtn" id="fsm" aria-label="Smaller text">A−</button><button class="iconbtn" id="fsp" aria-label="Larger text">A+</button><button class="iconbtn" id="allen" aria-label="Show all English">EN</button></div>${verBar}</header>
@@ -377,7 +391,7 @@ function renderReader(st, opts){
    <button class="pbtn main" id="pp" aria-label="Play">${IC.play}</button>
    <button class="pbtn" id="next" aria-label="Next sentence">${IC.next}</button>
    <button class="pchip" id="prac" aria-label="Read-aloud practice">${IC.mic}</button>
-   <button class="pchip" id="shadow" aria-label="Shadowing">🗣</button>
+   <button class="pchip" id="shadow" aria-label="Shadowing">${li("wave",20)}</button>
    <button class="pchip" id="voice" aria-label="Voice">${S.settings.voice==="native"?"Native":"Device"}</button>
   </div><div class="wrap" style="justify-content:center"><span class="pinfo" id="pinfo"></span></div></div>`;
   updatePlayer();
@@ -436,7 +450,7 @@ function checkHTML(st){
   ${r.q.map((q,qi)=>{ const opts = shuffleFor(r.id+qi, [q.a].concat(q.wrong)); const picked = p.chk[qi];
     return `<div class="q" data-q="${qi}"><div class="qq"><b>${esc(q.q)}</b> <button class="trb" data-qen="${qi}">EN</button></div><div class="qen" hidden>${esc(q.en)}</div>
     <div class="opts">${opts.map(o=>`<button class="opt${picked!=null?(o===q.a?" right":o===picked?" wrong":""):""}" data-o="${esc(o)}" ${picked!=null?"disabled":""}>${esc(o)}</button>`).join("")}</div>
-    <div class="ans"${picked==null?" hidden":""}>${picked===q.a?"Rätt! ✓":"Rätt svar: <b>"+esc(q.a)+"</b>"}</div></div>`; }).join("")}
+    <div class="ans"${picked==null?" hidden":""}>${picked===q.a?"Rätt!":"Rätt svar: <b>"+esc(q.a)+"</b>"}</div></div>`; }).join("")}
   <div class="check-sum" id="csum"></div>
   ${(()=>{ const i=READINGS.indexOf(r); const nx = i>=0 ? READINGS[i+1] : null; if(i<0){ const bk=r.book, j=bk.readings.indexOf(r), np=bk.readings[j+1]; if(np && (bk.tab==='topics'||bk.tab==='golf')) return `<button class="btn primary" data-go="#/read/${np.id}">Next: Part ${np.n} · ${esc(np.title)} ›</button>`; } return nx ? `<button class="btn primary" data-go="#/read/${nx.id}">Next: Day ${nx.day} · ${esc(nx.title)} ›</button>` : `<button class="btn" data-go="#/">Back to the library</button>`; })()}</section>`;
 }
@@ -450,7 +464,7 @@ function bindCheck(st){
     const qd = b.closest(".q"), qi = +qd.dataset.q, q = r.q[qi], val = b.dataset.o;
     p.chk[qi] = val; if(!p.done){ p.done=1; p.doneOn=today(); } save();
     qd.querySelectorAll(".opt").forEach(o => { o.disabled = true; if(o.dataset.o===q.a) o.classList.add("right"); else if(o===b) o.classList.add("wrong"); });
-    const a = qd.querySelector(".ans"); a.hidden=false; a.innerHTML = val===q.a ? "Rätt! ✓" : "Rätt svar: <b>"+esc(q.a)+"</b>";
+    const a = qd.querySelector(".ans"); a.hidden=false; a.innerHTML = val===q.a ? "Rätt!" : "Rätt svar: <b>"+esc(q.a)+"</b>";
     sum();
   };
 }
@@ -461,8 +475,8 @@ $(".backdrop").onclick = closeSheet;
 addEventListener("keydown", e => { if(e.key==="Escape") closeSheet(); });
 function saveItem(it, btn, label){
   if(isSaved(it.sv)){ S.saved = S.saved.filter(x=>keyOf(x)!==keyOf(it)); toast("Removed from your words"); }
-  else { S.removed = S.removed.filter(r=>r!==keyOf(it)); S.saved.unshift(Object.assign({added:today()}, it)); if(sess){ sess.saves++; } toast("Saved ★ It will appear in your cards"); }
-  deckChanged(); save(); if(btn){ const on=isSaved(it.sv); btn.classList.toggle("saved",on); btn.textContent = on ? "★ Saved" : "☆ " + (label||"Save"); }
+  else { S.removed = S.removed.filter(r=>r!==keyOf(it)); S.saved.unshift(Object.assign({added:today()}, it)); if(sess){ sess.saves++; } toast("Saved. It will appear in your cards"); }
+  deckChanged(); save(); if(btn){ const on=isSaved(it.sv); btn.classList.toggle("saved",on); btn.textContent = on ? "Saved" : (label||"Save"); }
   if(it.kind==="word") document.querySelectorAll(".w").forEach(el=>{ if(el.textContent.toLowerCase()===keyOf(it)) el.classList.toggle("s", isSaved(it.sv)); });
 }
 function openWord(i, k, el){
@@ -474,17 +488,17 @@ function openWord(i, k, el){
   const mw = masterW.get(t.w);
   const ssv = s.toks.map((x,j)=> j===k ? `<mark>${esc(x.t)}</mark>` : esc(x.t)).join("");
   const items = {}; let n=0; const reg = it => { items[++n]=it; return n; };
-  const sbtn = (id, label) => `<button class="btn ${isSaved(items[id].sv)?"saved":""}" data-save="${id}" data-label="${label}">${isSaved(items[id].sv)?"★ Saved":"☆ "+label}</button>`;
+  const sbtn = (id, label) => `<button class="btn ${isSaved(items[id].sv)?"saved":""}" data-save="${id}" data-label="${label}">${isSaved(items[id].sv)?"Saved":label}</button>`;
   const wid = reg({sv:t.w, en:t.g, kind:"word", notes:"", a:t.a, ctx:s.sv.replace(/[”“]/g,"")});
   const sid = reg({sv:s.sv.replace(/[”“]/g,""), en:s.en, kind:"sentence", notes:"", a:s.a});
   $(".sheet").innerHTML = `<div class="grab"></div><div class="wrap">
-   <div class="wordrow"><span class="big">${esc(t.t)}</span><button class="iconbtn" data-say="${wid}" aria-label="Hear word">🔊</button><button class="iconbtn" id="xs" aria-label="Close">✕</button></div>
+   <div class="wordrow"><span class="big">${esc(t.t)}</span><button class="iconbtn" data-say="${wid}" aria-label="Hear word">${li("vol",20)}</button><button class="iconbtn" id="xs" aria-label="Close">${li("x",20)}</button></div>
    <div class="gloss">${esc(t.g)}</div>
    ${mw ? `<div class="tag">On your list: ${esc(mw.en)}${cleanNote(mw.notes)?" · "+esc(cleanNote(mw.notes)):""}</div>`:""}
    <div class="row">${sbtn(wid,"Save word")}</div>
-   ${phs.length?`<div class="sblock"><div class="lbl">Phrase in this sentence</div>${phs.map(p=>{ const id=reg({sv:p.sv.replace(/ … /g," "), en:p.en, kind:"phrase", notes:"", ctx:s.sv.replace(/[”“]/g,"")}); return `<div class="ph"><div><b>${esc(p.sv)}</b><small>${esc(p.en)}${p.m?" · on your list":""}</small></div><button class="iconbtn" data-say="${id}" aria-label="Hear phrase">🔊</button>${sbtn(id,"Save")}</div>`}).join("")}</div>`:""}
+   ${phs.length?`<div class="sblock"><div class="lbl">Phrase in this sentence</div>${phs.map(p=>{ const id=reg({sv:p.sv.replace(/ … /g," "), en:p.en, kind:"phrase", notes:"", ctx:s.sv.replace(/[”“]/g,"")}); return `<div class="ph"><div><b>${esc(p.sv)}</b><small>${esc(p.en)}${p.m?" · on your list":""}</small></div><button class="iconbtn" data-say="${id}" aria-label="Hear phrase">${li("vol",20)}</button>${sbtn(id,"Save")}</div>`}).join("")}</div>`:""}
    <div class="sblock"><div class="lbl">Whole sentence</div><div class="ssv">${ssv}</div><div class="sen">${esc(s.en)}</div>
-   <div class="row"><button class="btn primary" id="psent">▶ Play sentence</button><button class="btn" id="pprac">🎙 Practise</button>${sbtn(sid,"Save sentence")}</div></div></div>`;
+   <div class="row"><button class="btn primary" id="psent">${li("play",16)} Play sentence</button><button class="btn" id="pprac">${li("mic",16)} Practise</button>${sbtn(sid,"Save sentence")}</div></div></div>`;
   $(".sheet").onclick = e => { const sv=e.target.closest("[data-save]"), sy=e.target.closest("[data-say]");
     if(sv) saveItem(items[sv.dataset.save], sv, sv.dataset.label); if(sy){ const it=items[sy.dataset.say]; pauseStory(); play(it.a, it.sv); } };
   $("#psent").onclick = () => playOne(i); $("#xs").onclick = closeSheet; $("#pprac").onclick = () => openPractice(i);
@@ -501,10 +515,10 @@ function openPractice(i){
   const key = st.id+":"+(s.v||"")+":"+i;
   const canRec = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
   $(".sheet").innerHTML = `<div class="grab"></div><div class="wrap prac">
-   <div class="wordrow"><span class="lbl" style="flex:1;margin:0">Read-aloud practice · sentence ${i+1}</span><button class="iconbtn" id="xs" aria-label="Close">✕</button></div>
+   <div class="wordrow"><span class="lbl" style="flex:1;margin:0">Read-aloud practice · sentence ${i+1}</span><button class="iconbtn" id="xs" aria-label="Close">${li("x",20)}</button></div>
    <div class="psv">${esc(s.sv)}</div><div class="sen">${esc(s.en)}</div>
-   <div class="row"><button class="btn" id="pv">▶ Swedish voice</button><button class="btn primary" id="rc" ${canRec?"":"disabled"}>● Record me</button></div>
-   <div class="row" style="margin-top:8px"><button class="btn" id="pm" ${recs[key]?"":"disabled"}>▶ My recording</button><button class="btn" id="pb" ${recs[key]?"":"disabled"}>▶ Voice, then me</button></div>
+   <div class="row"><button class="btn" id="pv">${li("play",16)} Swedish voice</button><button class="btn primary" id="rc" ${canRec?"":"disabled"}>Record me</button></div>
+   <div class="row" style="margin-top:8px"><button class="btn" id="pm" ${recs[key]?"":"disabled"}>${li("play",16)} My recording</button><button class="btn" id="pb" ${recs[key]?"":"disabled"}>${li("play",16)} Voice, then me</button></div>
    <p class="note" id="pmsg">${canRec?"Listen first, then record yourself saying the sentence. Your recording stays on this device and is not saved.":"Recording isn't supported in this browser. You can still listen and repeat the sentence out loud."}</p>
    <div class="row"><button class="btn" id="pprev">‹ Previous</button><button class="btn" id="pnext">Next sentence ›</button></div></div>`;
   const msg = t => { $("#pmsg").textContent = t; };
@@ -521,8 +535,8 @@ function openPractice(i){
       recStream = recStream && recStream.active ? recStream : await navigator.mediaDevices.getUserMedia({audio:true});
       const chunks = []; rec = new MediaRecorder(recStream);
       rec.ondataavailable = e => { if(e.data && e.data.size) chunks.push(e.data); };
-      rec.onstop = () => { if(chunks.length){ if(recs[key]) URL.revokeObjectURL(recs[key]); recs[key] = URL.createObjectURL(new Blob(chunks, {type: rec.mimeType || "audio/webm"})); } const b=$("#rc"); if(b){ b.textContent="● Record again"; b.classList.remove("recording"); enable(); msg("Done. Play your recording next to the Swedish voice."); } };
-      rec.start(); $("#rc").textContent = "■ Stop"; $("#rc").classList.add("recording"); msg("Recording… say the sentence, then tap Stop.");
+      rec.onstop = () => { if(chunks.length){ if(recs[key]) URL.revokeObjectURL(recs[key]); recs[key] = URL.createObjectURL(new Blob(chunks, {type: rec.mimeType || "audio/webm"})); } const b=$("#rc"); if(b){ b.textContent="Record again"; b.classList.remove("recording"); enable(); msg("Done. Play your recording next to the Swedish voice."); } };
+      rec.start(); $("#rc").textContent = "Stop"; $("#rc").classList.add("recording"); msg("Recording… say the sentence, then tap Stop.");
       setTimeout(()=>{ if(rec && rec.state==="recording") stopRec(); }, 20000);
     }catch(err){ $("#rc").disabled = true; msg("The microphone isn't available (permission was refused or there is no microphone). You can still listen and repeat the sentence out loud."); }
   };
@@ -540,14 +554,14 @@ function renderVocab(){
   const fl = list.filter(x => !vq || (x.sv+" "+x.en).toLowerCase().includes(vq.toLowerCase()));
   app.innerHTML = `<header class="top"><div class="wrap"><h1>Vocabulary</h1></div></header><div class="wrap" style="padding-bottom:110px">
   <div class="section"><h3>Today</h3><div class="card"><div class="today"><div class="stat"><b>${fresh.length}</b><span>new</span></div><div class="stat"><b>${due.length}</b><span>to review</span></div><div class="stat"><b>${learned}</b><span>learned</span></div></div>
-   <div style="margin-top:14px">${(due.length+fresh.length)?`<button class="btn primary" data-go="#/review" style="width:100%;justify-content:center">Start today's cards</button>`:`<div class="empty" style="padding:8px">All done for today. 🎉<br>New cards arrive tomorrow.</div>`}</div>
+   <div style="margin-top:14px">${(due.length+fresh.length)?`<button class="btn primary" data-go="#/review" style="width:100%;justify-content:center">Start today's cards</button>`:`<div class="empty" style="padding:8px">All done for today.<br>New cards arrive tomorrow.</div>`}</div>
    <p class="note" style="margin:12px 0 0">Each day brings ${S.settings.newPerDay} new cards. Cards you miss come back in 3 days, not tomorrow. Cards you know come back in 1 week, then 2 weeks, then a month. Nothing repeats on the same day.</p></div></div>
   <div class="section"><h3>Coming up</h3><div class="card"><div class="week">${up.map(d=>`<div><i style="height:${Math.max(3,Math.round(46*d.n/mx))}px"></i>${d.n}<br>${new Date(d.d+"T12:00").toLocaleDateString(undefined,{weekday:"short"})}</div>`).join("")}</div></div></div>
   <div class="section"><h3>Settings</h3><div class="card"><div class="row" style="align-items:center;justify-content:space-between"><span>New cards per day</span><span class="seg" id="npd">${[5,10,15,20].map(n=>`<button class="${S.settings.newPerDay===n?"on":""}" data-n="${n}">${n}</button>`).join("")}</span></div>
    <div class="row" style="align-items:center;justify-content:space-between;margin-top:12px"><span>Cards from</span><span class="seg" id="pool">${[["all","Both"],["list","My list"],["saved","Saved"]].map(([k,l])=>`<button class="${S.settings.pool===k?"on":""}" data-p="${k}">${l}</button>`).join("")}</span></div></div></div>
   <div class="section"><h3>Words</h3><span class="seg" id="vt">${[["saved","Saved ("+S.saved.length+")"],["words","My list ("+D.master.words.filter(w=>!isRemoved(w.sv)).length+")"],["phrases","Phrases ("+D.master.phrases.filter(w=>!isRemoved(w.sv)).length+")"]].map(([k,l])=>`<button class="${vtab===k?"on":""}" data-t="${k}">${l}</button>`).join("")}</span>
    <input class="search" id="vq" placeholder="Search Swedish or English" value="${esc(vq)}">
-   <div class="list">${fl.length? fl.map((x,j)=>`<div class="item"><div class="t"><b>${esc(x.sv)}</b><small>${esc(x.en)}${cleanNote(x.notes)?" · "+esc(cleanNote(x.notes)):""}</small></div><span class="due">${statusOf(x)}</span><button class="iconbtn" data-vs="${j}" aria-label="Hear">🔊</button>${vtab==="saved"?`<button class="iconbtn" data-del="${j}" aria-label="Remove">✕</button>`:""}</div>`).join("") : `<div class="empty">${vtab==="saved"?"No saved words yet.<br>Tap a word in a story, then tap ☆ Save word.":"Nothing matches."}</div>`}</div></div></div>`;
+   <div class="list">${fl.length? fl.map((x,j)=>`<div class="item"><div class="t"><b>${esc(x.sv)}</b><small>${esc(x.en)}${cleanNote(x.notes)?" · "+esc(cleanNote(x.notes)):""}</small></div><span class="due">${statusOf(x)}</span><button class="iconbtn" data-vs="${j}" aria-label="Hear">${li("vol",20)}</button>${vtab==="saved"?`<button class="iconbtn" data-del="${j}" aria-label="Remove">${li("x",20)}</button>`:""}</div>`).join("") : `<div class="empty">${vtab==="saved"?"No saved words yet.<br>Tap a word in a story, then tap Save word.":"Nothing matches."}</div>`}</div></div></div>`;
   $("#npd").onclick = e => { const b=e.target.closest("[data-n]"); if(b){ S.settings.newPerDay=+b.dataset.n; save(); renderVocab(); } };
   $("#pool").onclick = e => { const b=e.target.closest("[data-p]"); if(b){ S.settings.pool=b.dataset.p; save(); renderVocab(); } };
   $("#vt").onclick = e => { const b=e.target.closest("[data-t]"); if(b){ vtab=b.dataset.t; renderVocab(); } };
@@ -561,12 +575,12 @@ function renderReview(){
   const {due, fresh} = sessionItems(); const q = due.map(x=>({x,isNew:false})).concat(fresh.map(x=>({x,isNew:true})));
   let pos = 0, right = 0, wrong = 0; const total = q.length;
   const draw = () => {
-    if(pos >= total){ const up=upcoming().find(d=>d.n); app.innerHTML = `<header class="top"><div class="wrap"><button class="iconbtn" data-go="#/vocab">‹ Done</button><h1>Today's cards</h1></div></header><div class="wrap"><div class="card empty" style="margin-top:24px"><div style="font-size:40px">🎉</div><b style="font-size:20px;color:var(--ink)">Bra jobbat!</b><br>${total?`${right} known · ${wrong} coming back in 3 days`:"Nothing due right now."}<br>${up?`Next cards: ${up.n} ${fmtDate(up.d)}.`:""}<div style="margin-top:16px"><button class="btn primary" data-go="#/">Read a story</button></div></div></div>`; return; }
+    if(pos >= total){ const up=upcoming().find(d=>d.n); app.innerHTML = `<header class="top"><div class="wrap"><button class="iconbtn" data-go="#/vocab">‹ Done</button><h1>Today's cards</h1></div></header><div class="wrap"><div class="card empty" style="margin-top:24px"><b style="font-size:20px;color:var(--ink)">Bra jobbat!</b><br>${total?`${right} known · ${wrong} coming back in 3 days`:"Nothing due right now."}<br>${up?`Next cards: ${up.n} ${fmtDate(up.d)}.`:""}<div style="margin-top:16px"><button class="btn primary" data-go="#/">Read a story</button></div></div></div>`; return; }
     const {x, isNew} = q[pos]; const r = S.srs[keyOf(x)]||{box:0};
     app.innerHTML = `<header class="top"><div class="wrap"><button class="iconbtn" data-go="#/vocab">‹ Back</button><h1>Today's cards</h1></div></header>
     <div class="wrap fc-wrap"><div class="fc-top"><span>${pos+1} of ${total}</span><span>${isNew?"New":"Review"} · ${x.src==="saved"?"saved by you":"your list"}</span></div>
     <div class="bar" style="margin:0 0 14px"><i style="width:${Math.round(100*pos/total)}%"></i></div>
-    <div class="card flash" id="fl"><span class="kind">${x.kind||"word"}</span><button class="iconbtn say" id="say" aria-label="Hear">🔊</button><div class="sv">${esc(x.sv)}</div><div class="hint" id="hint">Tap to see the English</div><div id="ans" hidden><div class="ans">${esc(x.en)}</div>${cleanNote(x.notes)?`<div class="notes">${esc(cleanNote(x.notes))}</div>`:""}${x.ctx&&x.ctx!==x.sv?`<div class="notes">“${esc(x.ctx)}”</div>`:""}</div></div>
+    <div class="card flash" id="fl"><span class="kind">${x.kind||"word"}</span><button class="iconbtn say" id="say" aria-label="Hear">${li("vol",20)}</button><div class="sv">${esc(x.sv)}</div><div class="hint" id="hint">Tap to see the English</div><div id="ans" hidden><div class="ans">${esc(x.en)}</div>${cleanNote(x.notes)?`<div class="notes">${esc(cleanNote(x.notes))}</div>`:""}${x.ctx&&x.ctx!==x.sv?`<div class="notes">“${esc(x.ctx)}”</div>`:""}</div></div>
     <div class="rate" id="rate" style="visibility:hidden"><button class="no" data-ok="0">Not yet<small>back in 3 days</small></button><button class="yes" data-ok="1">Knew it<small>removes this card</small></button></div></div>`;
     $("#fl").onclick = e => { if(e.target.closest("#say")) return; $("#ans").hidden=false; $("#hint").hidden=true; $("#rate").style.visibility="visible"; };
     $("#say").onclick = () => play(x.a, x.sv);
@@ -578,7 +592,7 @@ function renderReview(){
 
 /* ---------- progress & weekly notes ---------- */
 function noteHTML(n){
-  const arrow = n.L1>n.L0 ? "⬆ Up to "+LEVELS[n.L1].name : n.L1<n.L0 ? "⬇ Down to "+LEVELS[n.L1].name : "= Stayed at "+LEVELS[n.L1].name;
+  const arrow = n.L1>n.L0 ? "Up to "+LEVELS[n.L1].name : n.L1<n.L0 ? "Down to "+LEVELS[n.L1].name : "= Stayed at "+LEVELS[n.L1].name;
   return `<div class="card wnote"><div class="lbl">Week of ${new Date(n.from+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})} – ${new Date(addDays(n.to,-1)+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}</div>
   <h3>${arrow} <span class="chip">${LEVELS[n.L1].code}</span></h3>
   <div class="today"><div class="stat"><b>${n.wpm}</b><span>words / min</span></div><div class="stat"><b>${n.words.toLocaleString()}</b><span>words read</span></div><div class="stat"><b>${n.min}</b><span>minutes</span></div><div class="stat"><b>${n.newSaved}</b><span>new words saved</span></div></div>
@@ -665,10 +679,13 @@ function renderWorksheets(wk){
   const groups = []; ws.key.forEach(([n,a])=>{ if(n===1) groups.push([]); groups[groups.length-1].push([n,a]); });
   const weeks = Object.keys(S.ws.weeks).sort().reverse();
   const nice = d => new Date(d+"T12:00").toLocaleDateString(undefined,{month:"long",day:"numeric",year:"numeric"});
-  const sheets = ws.sheets.map((s,i)=>`<section class="wsp"><header class="wsh"><div><b>Läsa · Writing practice ${i+1} of 5</b><br><span>${esc(s.title)} — ${esc(s.theme)}</span></div><div class="wsm">Week of ${nice(wk)}<br>Name ______________ Date ________</div></header><p class="wsn">About 15 minutes. Use a pencil. Say each answer aloud before you write.</p>${s.html}</section>`).join("");
-  const keys = `<section class="wsp wskey"><header class="wsh"><div><b>Answer key</b><br><span>Week of ${nice(wk)} · check your own work</span></div></header>${groups.map((g,i)=>`<h3>Worksheet ${i+1}: ${esc(ws.sheets[i].title)}</h3><ol class="kl">${g.map(([n,a])=>wsKeyHTML(n,a)).join("")}</ol>`).join("")}</section>`;
-  app.innerHTML = `<header class="top noprint"><div class="wrap"><h1>Worksheets</h1></div></header><div class="wrap noprint" style="padding-bottom:20px"><div class="card"><p style="margin-top:0"><b>Week of ${nice(wk)}</b> · built from ${esc(ws.src.how)} (${ws.src.ids.length} readings) and your saved words.</p><p class="note">5 worksheets (about 15 min each) plus an answer key on the last pages. Black &amp; white, US Letter. Works offline.</p><button class="btn" id="wsprint">🖨 Print all (5 sheets + key)</button> <button class="btn" id="wsback">← Progress</button>
+  const toc = `<ol class="wstoc">${ws.sheets.map((s,i)=>`<li><button class="wsgo" data-ws="${i}"><b>${i+1}. ${esc(s.title)}</b><small>${esc(s.theme)} · about 15 min</small></button></li>`).join("")}<li><button class="wsgo" data-ws="key"><b>Answer key</b><small>Print last and check your work</small></button></li></ol>`;
+  const sheets = ws.sheets.map((s,i)=>`<section class="wsp" id="wsp-${i}"><header class="wsh"><div><b>Läsa · Writing practice ${i+1} of 5</b><br><span>${esc(s.title)} — ${esc(s.theme)}</span></div><div class="wsm">Week of ${nice(wk)}<br>Name ______________ Date ________</div></header><p class="wsn">About 15 minutes. Use a pencil. Say each answer aloud before you write.</p>${s.html}</section>`).join("");
+  const keys = `<section class="wsp wskey" id="wsp-key"><header class="wsh"><div><b>Answer key</b><br><span>Week of ${nice(wk)} · check your own work</span></div></header>${groups.map((g,i)=>`<h3>Worksheet ${i+1}: ${esc(ws.sheets[i].title)}</h3><ol class="kl">${g.map(([n,a])=>wsKeyHTML(n,a)).join("")}</ol>`).join("")}</section>`;
+  app.innerHTML = `<header class="top noprint"><div class="wrap"><h1>Worksheets</h1></div></header><div class="wrap noprint" style="padding-bottom:20px"><div class="card"><p style="margin-top:0"><b>Week of ${nice(wk)}</b> · built from ${esc(ws.src.how)} (${ws.src.ids.length} readings) and your saved words.</p><p class="note">5 worksheets (about 15 min each) plus an answer key on the last pages. Black &amp; white, US Letter. Works offline.</p><button class="btn" id="wsprint">${li("print",16)} Print all (5 sheets + key)</button> <button class="btn" id="wsback">Back to Progress</button>
   ${weeks.length>1?`<p class="note">Earlier weeks:</p><div class="chips">${weeks.filter(w=>w!==wk).map(w=>`<button class="chip" data-go="#/ws/${w}">${nice(w)}</button>`).join("")}</div>`:""}</div></div><div class="wsdoc">${sheets}${keys}</div>`;
+  { const c=document.querySelector(".wrap.noprint .card"); if(c) c.insertAdjacentHTML("beforeend", `<h3 class="wsth">This week's set</h3>${toc}`); }
+  document.querySelectorAll(".wsgo").forEach(b=>b.onclick=()=>{ const t=document.getElementById("wsp-"+b.dataset.ws); if(t) t.scrollIntoView({behavior:"smooth",block:"start"}); });
   $("#wsprint").onclick = () => window.print(); $("#wsback").onclick = () => { location.hash = "#/progress"; };
   window.scrollTo(0,0);
 }
@@ -712,14 +729,14 @@ function openShadow(i){
   const s = st.sentences[i], key = st.id+":"+i, prev = S.shadow.sent[key], due = shDue(st.id).length;
   const canRec = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
   $(".sheet").innerHTML = `<div class="grab"></div><div class="wrap prac shad">
-   <div class="wordrow"><span class="lbl" style="flex:1;margin:0">Shadowing · sentence ${i+1} of ${st.sentences.length}</span><button class="iconbtn" id="xs" aria-label="Close">✕</button></div>
+   <div class="wordrow"><span class="lbl" style="flex:1;margin:0">Shadowing · sentence ${i+1} of ${st.sentences.length}</span><button class="iconbtn" id="xs" aria-label="Close">${li("x",20)}</button></div>
    <div class="psv" id="shsv">${esc(s.sv)}</div><div class="sen">${esc(s.en)}</div>
    <p class="note" id="sheng">Grading by: …</p>
-   <div class="row"><button class="btn" id="shl">▶ Listen</button><button class="btn primary" id="shs">🎤 Listen, then say it</button></div>
+   <div class="row"><button class="btn" id="shl">${li("play",16)} Listen</button><button class="btn primary" id="shs">${li("mic",16)} Listen, then say it</button></div>
    <div id="shres" class="shres" aria-live="polite">${prev?`Last time: <b>${prev.score}%</b> (${prev.last}).`:"Listen to the native voice, then say the sentence out loud."}</div>
    <div id="shmiss"></div>
    <div class="row" style="margin-top:8px"><button class="btn" id="shprev">‹ Previous</button><button class="btn" id="shnext">Next sentence ›</button></div>
-   ${due?`<div class="row"><button class="btn" id="shdue">↻ Weak sentences due (${due})</button></div>`:""}
+   ${due?`<div class="row"><button class="btn" id="shdue">Weak sentences due (${due})</button></div>`:""}
    <p class="note" id="shsum">${shSess.n?`This session: ${shSess.n} sentence${shSess.n>1?"s":""}, average ${Math.round(shSess.sum/shSess.n)}%.`:""}</p>
    <p class="note">Honest note: the score shows how clearly the recogniser understood each word you said. It is not a judgement of your accent. Sentences under 70% come back in 3 days.</p></div>`;
   const msg = t => { $("#shres").innerHTML = t; };
@@ -733,11 +750,11 @@ function openShadow(i){
     shLog(key, score, method, missed.map(SHN)); shSess.n++; shSess.sum += score; missed.forEach(w=>{ shSess.missed[SHN(w)] = w.replace(/[^\p{L}\-]/gu,"").toLowerCase(); });
     if(g) $("#shsv").innerHTML = shMarkHTML(g);
     msg(`<span class="shscore">${score}%</span> ${method==="self"?"(your own rating)":""}${hyp!=null?`<br><span class="note">Heard: “${esc(hyp)||"…nothing clear"}”</span>`:""}<br><span class="note">${score>=85?"Very clear.":score>=70?"Good. A few words were unclear.":"Underlined words were missed. Listen again and try once more; this sentence will come back in 3 days."}</span>`);
-    const mm = $("#shmiss"); mm.innerHTML = missed.length ? `<p class="note" style="margin:6px 0 2px">Missed words (tap to add to flashcards):</p><div class="chips">${missed.map(w=>`<button class="chip shchip" data-w="${esc(w.replace(/[^\p{L}\-]/gu,"").toLowerCase())}">☆ ${esc(w)}</button>`).join("")}</div>` : "";
+    const mm = $("#shmiss"); mm.innerHTML = missed.length ? `<p class="note" style="margin:6px 0 2px">Missed words (tap to add to flashcards):</p><div class="chips">${missed.map(w=>`<button class="chip shchip" data-w="${esc(w.replace(/[^\p{L}\-]/gu,"").toLowerCase())}">+ ${esc(w)}</button>`).join("")}</div>` : "";
     mm.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { const w=b.dataset.w, e=D.lex[w]; saveItem({sv:w, en:(e&&e[0])||"", kind:"word"}, b, w); });
     const sm = $("#shsum"); if(sm) sm.textContent = `This session: ${shSess.n} sentence${shSess.n>1?"s":""}, average ${Math.round(shSess.sum/shSess.n)}%.`;
   };
-  const selfRate = (why, url) => { msg(`${why}<br>${url?`<button class="btn" id="shbk">▶ Voice, then me</button> `:""}How did it go? <div class="row" style="margin-top:6px"><button class="btn" data-r="33">1 · Hard</button><button class="btn" data-r="67">2 · OK</button><button class="btn" data-r="100">3 · Good</button></div>`);
+  const selfRate = (why, url) => { msg(`${why}<br>${url?`<button class="btn" id="shbk">${li("play",16)} Voice, then me</button> `:""}How did it go? <div class="row" style="margin-top:6px"><button class="btn" data-r="33">1 · Hard</button><button class="btn" data-r="67">2 · OK</button><button class="btn" data-r="100">3 · Good</button></div>`);
     const bk = $("#shbk"); if(bk) bk.onclick = () => { me.pause(); play(s.a, s.sv, () => setTimeout(()=>{ me.src=url; me.play().catch(()=>{}); }, 400)); };
     document.querySelectorAll("#shres [data-r]").forEach(b => b.onclick = () => finish(+b.dataset.r, "self", null, null)); };
   const gradeText = hyps => { let best = null; (Array.isArray(hyps)?hyps:[hyps]).forEach(h => { const g = shGrade(s.sv, h); if(!best || g.score>best.g.score) best = {g, h}; }); finish(best.g.score, eng.kind, best.g, best.h); };
@@ -748,7 +765,7 @@ function openShadow(i){
       try{ shRecog = new SR_CLS(); shRecog.lang = "sv-SE"; shRecog.interimResults = false; shRecog.maxAlternatives = 3; let got = false;
         shRecog.onresult = ev => { got = true; const r = ev.results[0], alts = []; for(let k=0;k<r.length;k++) alts.push(r[k].transcript); gradeText(alts); };
         shRecog.onerror = ev => { got = true; if(ev.error==="not-allowed" || ev.error==="service-not-allowed") selfRate("The microphone or speech recognition is blocked (allow it in Settings › Safari › Microphone and Speech Recognition). Say it aloud and rate yourself."); else if(ev.error==="no-speech") msg("I didn't hear anything. Try again."); else { eng = {kind:"record"}; msg("Online recognition isn't available now (" + esc(ev.error) + "). Switched to record + self-rating; tap again."); } };
-        shRecog.onend = () => { if(btn){ btn.textContent = "🎤 Listen, then say it"; btn.classList.remove("recording"); } if(!got) msg("I didn't hear anything. Try again."); };
+        shRecog.onend = () => { if(btn){ btn.innerHTML = li("mic",16)+" Listen, then say it"; btn.classList.remove("recording"); } if(!got) msg("I didn't hear anything. Try again."); };
         shRecog.start(); btn.textContent = "Listening… speak now"; btn.classList.add("recording"); msg("Listening…");
       }catch(e){ selfRate("Speech recognition couldn't start. Say it aloud and rate yourself."); }
       return;
@@ -759,11 +776,11 @@ function openShadow(i){
     try{
       const chunks = []; rec = new MediaRecorder(recStream);
       rec.ondataavailable = e => { if(e.data && e.data.size) chunks.push(e.data); };
-      rec.onstop = async () => { btn.textContent = "🎤 Listen, then say it"; btn.classList.remove("recording"); if(!chunks.length){ msg("Nothing was recorded. Try again."); return; }
+      rec.onstop = async () => { btn.innerHTML = li("mic",16)+" Listen, then say it"; btn.classList.remove("recording"); if(!chunks.length){ msg("Nothing was recorded. Try again."); return; }
         const blob = new Blob(chunks, {type: rec.mimeType || "audio/webm"}); const url = URL.createObjectURL(blob); if(recs[key]) URL.revokeObjectURL(recs[key]); recs[key] = url;
         if(eng.kind==="offline"){ msg("Checking what you said on this device…"); try{ const a = await blobTo16k(blob); gradeText(await eng.m.transcribe(a, 16000)); }catch(e){ selfRate("The offline model couldn't run here (" + esc(String(e&&e.message||e)).slice(0,80) + ").", url); } }
         else selfRate("Recorded.", url); };
-      rec.start(); btn.textContent = "■ Done"; btn.classList.add("recording"); msg("Recording… say the sentence, then tap Done.");
+      rec.start(); btn.textContent = "Done"; btn.classList.add("recording"); msg("Recording… say the sentence, then tap Done.");
       setTimeout(()=>{ if(rec && rec.state==="recording") stopRec(); }, 15000);
     }catch(e){ selfRate("Recording isn't supported here. Say it aloud and rate yourself."); }
   };
@@ -774,7 +791,7 @@ function openShadow(i){
 let shRecog = null;
 function shTrendHTML(){
   const days = Object.keys(S.shadow.hist).sort().slice(-14);
-  if(!days.length) return `<p class="note" style="margin-top:0">No shadowing yet. Open any reading and tap 🗣 to listen, say it, and get a score.</p>`;
+  if(!days.length) return `<p class="note" style="margin-top:0">No shadowing yet. Open any reading and tap the Shadowing button to listen, say it, and get a score.</p>`;
   const bars = "▁▂▃▄▅▆▇█", avg = d => Math.round(S.shadow.hist[d].sum / S.shadow.hist[d].n);
   const due = shDue().length;
   return `<p style="margin-top:0"><b>${shStreak()}</b>-day streak · best sentence <b>${S.shadow.best||0}%</b> · ${due} weak sentence${due===1?"":"s"} due</p>
@@ -785,8 +802,8 @@ async function shModelCard(){
   const box = $("#shmodel"); if(!box) return;
   let m = null; try{ m = await import("./stt/stt.js"); }catch(e){ box.innerHTML = `<p class="note" style="margin-top:0">The offline speech model needs the installed web app (not the single-file copy). Online recognition and self-rating still work.</p>`; return; }
   const cached = await m.modelCached(), bytes = cached ? await m.cacheBytes() : 0;
-  box.innerHTML = cached ? `<p style="margin-top:0">✓ Offline speech model is on this device (${Math.round(bytes/1048576)} MB). Shadowing is graded without internet.</p><button class="btn" id="mdel">Delete offline speech model</button>`
-   : `<p class="note" style="margin-top:0">Download once (about 115 MB, use Wi-Fi) so shadowing is graded on this device without internet. Model: KB-Whisper tiny (Swedish, Apache-2.0). Needs a recent iPad with a few hundred MB of free memory.</p><button class="btn" id="mdl">⬇ Download offline speech model (~115 MB)</button><p class="note" id="mprog"></p>`;
+  box.innerHTML = cached ? `<p style="margin-top:0">Offline speech model is on this device (${Math.round(bytes/1048576)} MB). Shadowing is graded without internet.</p><button class="btn" id="mdel">Delete offline speech model</button>`
+   : `<p class="note" style="margin-top:0">Download once (about 115 MB, use Wi-Fi) so shadowing is graded on this device without internet. Model: KB-Whisper tiny (Swedish, Apache-2.0). Needs a recent iPad with a few hundred MB of free memory.</p><button class="btn" id="mdl">${li("down",16)} Download offline speech model (~115 MB)</button><p class="note" id="mprog"></p>`;
   const d = $("#mdl"); if(d) d.onclick = async () => { d.disabled = true; try{ await m.download(p => { const el=$("#mprog"); if(el) el.textContent = "Downloading… " + p.pct + "%" + (p.total?` (${Math.round(p.loaded/1048576)} of ${Math.round(p.total/1048576)} MB)`:""); }); }catch(e){ const el=$("#mprog"); if(el) el.textContent = "Download failed: " + String(e&&e.message||e).slice(0,100) + ". Try again on Wi-Fi."; d.disabled=false; return; } shModelCard(); };
   const x = $("#mdel"); if(x) x.onclick = async () => { await m.removeModel(); shModelCard(); };
 }
@@ -797,20 +814,22 @@ function renderProgress(){
   if(pendingNote){ pendingNote.seen = 1; const h=A.hist[A.hist.length-1]; if(h) h.seen=1; save(); }
   const last = A.hist[A.hist.length-1];
   const doneN = READINGS.filter(r=>rp(r.id).done).length;
+  const allR = D.books.flatMap(b=>b.readings), doneAll = allR.filter(r=>rp(r.id).done).length, coursesOn = D.books.filter(b=>b.readings.some(r=>rp(r.id).max>=0||rp(r.id).done)).length;
   app.innerHTML = `<header class="top"><div class="wrap"><h1>Progress</h1></div></header><div class="wrap" style="padding-bottom:110px">
-  <div class="section"><h3>Your level</h3><div class="card"><div class="ladder">${[1,2,3,4].map(k=>`<div class="${k===L?"on":""}"><b>${LEVELS[k].code}</b><span>${LEVELS[k].name}</span></div>`).join("")}</div>
+  <div class="section ovw"><h3>Overview</h3><div class="card"><div class="today"><div class="stat"><b>${doneAll}</b><span>readings done</span></div><div class="stat"><b>${coursesOn}</b><span>books & courses started</span></div><div class="stat"><b>${S.saved.length}</b><span>saved words</span></div><div class="stat"><b>${LEVELS[L].code}</b><span>your level</span></div></div><div class="jump"><a data-jump="lvl">Level</a><a data-jump="wk">This week</a><a data-jump="sh">Shadowing</a><a data-jump="ws">Worksheets</a><a data-jump="off">Offline</a></div></div></div>
+  <div class="section" id="sec-lvl"><h3>Your level</h3><div class="card"><div class="ladder">${[1,2,3,4].map(k=>`<div class="${k===L?"on":""}"><b>${LEVELS[k].code}</b><span>${LEVELS[k].name}</span></div>`).join("")}</div>
    <p><b>${LEVELS[L].name} · ${LEVELS[L].code}:</b> ${LEVELS[L].desc}.</p>
    <p class="note">${last ? esc(last.why) : "You start at Level 1, the simpler version of each passage."} ${nextCheck()}</p>
    <p class="note">How it works: once a week Läsa looks at your reading speed and how many words you saved or looked up per 100 words. Fast reading with few saved words moves you up one level; slow reading or many saved words moves you down one. It never moves more than one level a week. You can always switch a passage to Simpler or Harder yourself.</p></div></div>
-  <div class="section"><h3>This week so far</h3><div class="card"><div class="today"><div class="stat"><b>${Math.round(st.wpm)||"–"}</b><span>words / min</span></div><div class="stat"><b>${st.words}</b><span>words read</span></div><div class="stat"><b>${Math.round(st.min)}</b><span>minutes</span></div><div class="stat"><b>${st.saves}</b><span>saved</span></div></div>
+  <div class="section" id="sec-wk"><h3>This week so far</h3><div class="card"><div class="today"><div class="stat"><b>${Math.round(st.wpm)||"–"}</b><span>words / min</span></div><div class="stat"><b>${st.words}</b><span>words read</span></div><div class="stat"><b>${Math.round(st.min)}</b><span>minutes</span></div><div class="stat"><b>${st.saves}</b><span>saved</span></div></div>
    <p class="note" style="margin:12px 0 0">${doneN} of ${READINGS.length} daily readings finished. Reading time only counts while a reading is open on screen and you're active (it pauses when you switch away).</p></div></div>
   <div class="section"><h3>Weekly notes</h3>${A.hist.length ? A.hist.slice().reverse().map(noteHTML).join("") : `<div class="card empty">Your first weekly note arrives 7 days after you start reading.</div>`}</div>
-  <div class="section"><h3>Shadowing</h3><div class="card">${shTrendHTML()}<div id="shmodel" style="margin-top:10px"></div></div></div>
-  <div class="section"><h3>Worksheets</h3><div class="card"><p class="note" style="margin-top:0">A new set of 5 printable writing worksheets every week, made from what you have read and saved.</p><button class="btn" data-go="#/ws">🖨 This week's worksheets</button></div></div>
+  <div class="section" id="sec-sh"><h3>Shadowing</h3><div class="card">${shTrendHTML()}<div id="shmodel" style="margin-top:10px"></div></div></div>
+  <div class="section" id="sec-ws"><h3>Worksheets</h3><div class="card"><p class="note" style="margin-top:0">A new set of 5 printable writing worksheets every week, made from what you have read and saved.</p><button class="btn" data-go="#/ws">${li("print",16)} This week's worksheets</button></div></div>
   <div class="section"><h3>Cards you removed</h3><div class="card"><p class="note" style="margin-top:0">When you tap "Knew it" the card is removed for good and the word is no longer highlighted. The words still appear in the readings. ${S.removed.length} removed.</p>
-   ${S.removed.length?`<div class="chips">${S.removed.slice(-40).map(w=>`<button class="chip" data-restore="${esc(w)}">↩ ${esc(w)}</button>`).join("")}</div><button class="btn" id="restall">Restore all ${S.removed.length} cards</button>`:""}</div></div>
-  <div class="section"><h3>Offline</h3><div class="card"><p class="note" style="margin-top:0">When Läsa is opened from a web address (for example on your home screen), the app and every clip you play are kept for offline use. You can also save all audio now.</p>
-   <button class="btn" id="offl">⬇ Save all audio for offline</button><p class="note" id="offm"></p></div></div></div>`;
+   ${S.removed.length?`<div class="chips">${S.removed.slice(-40).map(w=>`<button class="chip" data-restore="${esc(w)}">Restore ${esc(w)}</button>`).join("")}</div><button class="btn" id="restall">Restore all ${S.removed.length} cards</button>`:""}</div></div>
+  <div class="section" id="sec-off"><h3>Offline</h3><div class="card"><p class="note" style="margin-top:0">When Läsa is opened from a web address (for example on your home screen), the app and every clip you play are kept for offline use. You can also save all audio now.</p>
+   <button class="btn" id="offl">${li("down",16)} Save all audio for offline</button><p class="note" id="offm"></p></div></div></div>`;
   $("#offl").onclick = saveOffline;
   shModelCard();
   document.querySelectorAll("[data-restore]").forEach(b => b.onclick = () => { S.removed = S.removed.filter(r => r!==b.dataset.restore); deckChanged(); save(); renderProgress(); });
@@ -837,3 +856,6 @@ route();
 if("serviceWorker" in navigator && /^https?:/.test(location.protocol) && !window.SINGLE_FILE) navigator.serviceWorker.register("sw.js").catch(()=>{});
 window.__lasa = {audio, S, sessionItems, grade, addDays, today, weeklyCheck, levelMix, flushSession, decide, weekStats, RMAP, READINGS, player, save};
 })();
+
+/* redesign: in-page jump links on Progress */
+document.addEventListener("click", e => { const j = e.target.closest && e.target.closest("[data-jump]"); if(!j) return; const t = document.getElementById("sec-"+j.dataset.jump); if(t) t.scrollIntoView({behavior:"smooth", block:"start"}); });
