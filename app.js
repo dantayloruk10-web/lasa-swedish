@@ -932,7 +932,7 @@ async function saveOffline(){
   Object.values(D.lex).forEach(e=>e[1]&&files.add(e[1]));
   D.stories.forEach(s=>s.sentences.forEach(x=>{ files.add(x.a); x.toks.forEach(t=>t.a&&files.add(t.a)); }));
   D.master.words.concat(D.master.phrases).forEach(w=>w.a&&files.add(w.a));
-  const list = [...files], c = await caches.open("lasa-audio-v2"); let done = 0, miss = 0;
+  const list = [...files], c = await caches.open("lasa-audio-v3"); let done = 0, miss = 0;
   $("#offl").disabled = true;
   for(let k=0;k<list.length;k+=8){
     await Promise.all(list.slice(k,k+8).map(async f => { const u = AB+f; try{ if(!(await c.match(u))){ const r = await fetch(u); if(r.ok) await c.put(u, r); else miss++; } }catch(e){ miss++; } done++; }));
